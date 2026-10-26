@@ -1,0 +1,99 @@
+<?php
+/**
+ * Bootstrap: install, schedules, hooks.
+ *
+ * @package PerformanceInsight
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Main plugin class.
+ */
+final class LGPI_Plugin {
+
+	/**
+	 * The one instance.
+	 *
+	 * @var LGPI_Plugin|null
+	 */
+	private static $instance = null;
+
+	/**
+	 * Singleton.
+	 *
+	 * @return LGPI_Plugin
+	 */
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Hooks.
+	 */
+	private function __construct() {
+		add_action( 'plugins_loaded', array( $this, 'maybe_upgrade' ) );
+		LGPI_Tracker::init();
+		if ( is_admin() ) {
+			LGPI_Admin::init();
+		}
+		add_action( 'lgpi_daily', array( 'LGPI_DB', 'cleanup' ) );
+	}
+
+	/**
+	 * Create tables and schedules.
+	 */
+	public static function activate() {
+		LGPI_DB::install();
+		if ( ! wp_next_scheduled( 'lgpi_daily' ) ) {
+			wp_schedule_event( time() + 600, 'daily', 'lgpi_daily' );
+		}
+		add_option( 'lgpi_installed_at', time() );
+	}
+
+	/**
+	 * Remove schedules (data is kept until the plugin is deleted).
+	 */
+	public static function deactivate() {
+		wp_clear_scheduled_hook( 'lgpi_daily' );
+	}
+
+	/**
+	 * Upgrade tables after an update.
+	 */
+	public function maybe_upgrade() {
+		if ( get_option( 'lgpi_db_version' ) !== LGPI_DB::VERSION ) {
+			LGPI_DB::install();
+		}
+	}
+
+	/**
+	 * Is WooCommerce active?
+	 *
+	 * @return bool
+	 */
+	public static function has_woo() {
+		return class_exists( 'WooCommerce' );
+	}
+
+	/**
+	 * Plugin settings with defaults.
+	 *
+	 * @return array
+	 */
+	public static function settings() {
+		$s = get_option( 'lgpi_settings', array() );
+		return wp_parse_args(
+			is_array( $s ) ? $s : array(),
+			array(
+				'exclude_roles' => array( 'administrator', 'shop_manager', 'editor' ),
+				'respect_dnt'   => 1,
+				'keep_days'     => 400,
+				'abandon_after' => 60,
+			)
+		);
+	}
+}

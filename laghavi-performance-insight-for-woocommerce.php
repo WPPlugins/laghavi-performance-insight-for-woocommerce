@@ -1,0 +1,50 @@
+<?php
+/**
+ * Plugin Name:       Laghavi Performance Insight for WooCommerce
+ * Plugin URI:        https://laghavi.site/performance-insight/
+ * Description:       Your store at a glance: visitors, orders, sales and conversion for the last 7 days, your top 20 pages and products, top 10 coupon codes and an SEO score for every page — privacy-friendly, no cookies.
+ * Version:           1.1.2
+ * Requires at least: 6.2
+ * Requires PHP:      7.4
+ * Requires Plugins:  woocommerce
+ * Author:            Laghavi Digital
+ * Author URI:        https://laghavi.site/
+ * License:           GPLv2 or later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       laghavi-performance-insight-for-woocommerce
+ * Domain Path:       /languages
+ * WC requires at least: 8.0
+ * WC tested up to:   11.2
+ *
+ * @package PerformanceInsight
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'LGPI_VERSION', '1.1.2' );
+define( 'LGPI_FILE', __FILE__ );
+define( 'LGPI_DIR', plugin_dir_path( __FILE__ ) );
+define( 'LGPI_URL', plugin_dir_url( __FILE__ ) );
+
+require_once LGPI_DIR . 'includes/class-lgpi-db.php';
+require_once LGPI_DIR . 'includes/class-lgpi-tracker.php';
+require_once LGPI_DIR . 'includes/class-lgpi-store.php';
+require_once LGPI_DIR . 'includes/class-lgpi-seo.php';
+require_once LGPI_DIR . 'includes/class-lgpi-admin.php';
+require_once LGPI_DIR . 'includes/class-lgpi-plugin.php';
+
+register_activation_hook( __FILE__, array( 'LGPI_Plugin', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'LGPI_Plugin', 'deactivate' ) );
+
+// Works with WooCommerce's order storage (HPOS) and the block cart / checkout.
+add_action(
+	'before_woocommerce_init',
+	function () {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
+		}
+	}
+);
+
+LGPI_Plugin::instance();
