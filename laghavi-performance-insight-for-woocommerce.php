@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Laghavi Performance Insight for WooCommerce
  * Plugin URI:        https://laghavi.site/performance-insight/
- * Description:       Your store at a glance: visitors, orders, sales and conversion for the last 7 days, your top 20 pages and products, top 10 coupon codes and an SEO score for every page — privacy-friendly, no cookies.
- * Version:           1.1.2
+ * Description:       Privacy-friendly analytics for your store: visitors, real time, countries, devices, traffic sources (including AI assistants), pages, entry and exit pages, site search, the store funnel, products, coupons and an SEO score for every page — any period, no cookies.
+ * Version:           1.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LGPI_VERSION', '1.1.2' );
+define( 'LGPI_VERSION', '1.2.0' );
 define( 'LGPI_FILE', __FILE__ );
 define( 'LGPI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LGPI_URL', plugin_dir_url( __FILE__ ) );

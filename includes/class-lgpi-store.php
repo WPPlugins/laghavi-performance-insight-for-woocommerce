@@ -757,6 +757,71 @@ class LGPI_Store {
 	}
 
 	/**
+	 * Paid orders and sales per traffic source (search, social, ai, paid, email, referral, direct) for a period,
+	 * from WooCommerce's order attribution. Orders without attribution count as direct.
+	 *
+	 * @param string $since Y-m-d.
+	 * @param string $until Y-m-d.
+	 * @return array source => [orders, sales]
+	 */
+	public static function orders_by_source( $since, $until ) {
+		if ( ! LGPI_Plugin::has_woo() ) {
+			return array();
+		}
+		$key = 'lgpi_bysrc_' . md5( $since . $until . LGPI_VERSION );
+		$out = get_transient( $key );
+		if ( is_array( $out ) ) {
+			return $out;
+		}
+		$out   = array();
+		$tz    = wp_timezone();
+		$from  = ( new DateTime( $since . ' 00:00:00', $tz ) )->getTimestamp();
+		$to    = ( new DateTime( $until . ' 23:59:59', $tz ) )->getTimestamp();
+		$paid  = function_exists( 'wc_get_is_paid_statuses' ) ? wc_get_is_paid_statuses() : array( 'processing', 'completed' );
+		$query = array(
+			'date_created' => $from . '...' . $to,
+			'status'       => $paid,
+			'limit'        => 5000,
+			'type'         => 'shop_order',
+			'return'       => 'objects',
+		);
+		foreach ( wc_get_orders( $query ) as $o ) {
+			$m    = fn( $k ) => (string) $o->get_meta( '_wc_order_attribution_' . $k );
+			$type = $m( 'source_type' );
+			$qs   = '?' . http_build_query(
+				array_filter(
+					array(
+						'utm_source' => $m( 'utm_source' ),
+						'utm_medium' => $m( 'utm_medium' ),
+					)
+				)
+			);
+			foreach ( array_filter( explode( ',', self::click_ids( $m( 'session_entry' ) ) ) ) as $c ) {
+				$qs .= '&' . rawurlencode( $c ) . '=1';
+			}
+			$ref = $m( 'referrer' );
+			if ( 'organic' === $type && '' === $ref ) {
+				$src = 'search';
+			} elseif ( 'typein' === $type || 'admin' === $type || '' === $type ) {
+				$src = 'direct';
+			} else {
+				$src = LGPI_Tracker::source( $ref, $qs );
+				if ( 'direct' === $src && 'utm' === $type ) {
+					$src = 'referral';
+				}
+			}
+			$out[ $src ]            = $out[ $src ] ?? array(
+				'orders' => 0,
+				'sales'  => 0.0,
+			);
+			$out[ $src ]['orders'] += 1;
+			$out[ $src ]['sales']  += (float) $o->get_total() - (float) $o->get_total_tax() - (float) $o->get_shipping_total();
+		}
+		set_transient( $key, $out, 10 * MINUTE_IN_SECONDS );
+		return $out;
+	}
+
+	/**
 	 * Which ad click IDs (gclid, fbclid…) the landing page address carried — only the names, never the IDs.
 	 *
 	 * @param string $url Landing page address.

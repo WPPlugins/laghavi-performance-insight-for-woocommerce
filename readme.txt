@@ -1,14 +1,14 @@
 === Laghavi Performance Insight for WooCommerce ===
 Contributors: nayan4321
-Tags: woocommerce, analytics, seo, statistics, store
+Tags: woocommerce, analytics, statistics, seo, privacy
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Last 7 days: visitors, sales, top pages and products, coupon results and the SEO problems of every page. No cookies.
+Privacy-friendly analytics for WooCommerce: visitors, sources incl. AI assistants, real time, pages, products, funnel, coupons and SEO. No cookies.
 
 == Description ==
 
@@ -16,17 +16,24 @@ Last 7 days: visitors, sales, top pages and products, coupon results and the SEO
 
 = What you get, free =
 
-* **Last 7 days at a glance** — visitors, page views, orders, sales and conversion rate.
-* **Top 20 pages & posts** — visitors, views, visitors from search engines and SEO score.
-* **Top 20 products** — visitors, orders, units sold, sales and conversion rate (physical, digital and subscription products).
+* **Any period** — today, yesterday, 7 or 30 days, this or last month, this year or your own dates, always compared with the period before.
+* **Dashboard** — visitors, page views, visits, bounce rate, time per visit, pages per visit, orders, sales and conversion rate, visitors per day, top countries, devices and sources.
+* **Real time** — who is on your site in the last 30 minutes and the pages they are reading.
+* **Visitors** — countries (from the visitor's time zone, no IP lookup), devices, browsers, operating systems, screen sizes and languages, plus visits, bounce rate and time per visit for every day.
+* **Traffic sources** — search engines, social networks, **AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude…)**, other websites, campaigns (utm_campaign) and source / medium, with orders and sales per channel from WooCommerce order attribution.
+* **Pages & posts** — the 100 most visited, **entry pages** (where visits start), **exit pages** (where they end), **site search terms** and **pages not found** (404) with how often they were asked for.
+* **Products and store funnel** — product views → added to cart → checkout → orders, and the 100 best products with visitors, orders, units, sales and conversion (physical, digital and subscription products).
 * **A detail screen for every page and product** — visitors per day, where they came from (search, social, ads, email, other sites), mobile vs desktop, sales and add-to-carts, and the SEO problems found on it.
-* **Coupons** — orders and sales with a coupon, average order with vs without, and for the top 10 codes: sales, discount given, discount % of sales, new vs returning customers and top countries. Plus the active coupons nobody used this week.
+* **Coupons** — orders and sales with a coupon, average order with vs without, and for the top 10 codes: sales, discount given, discount % of sales, new vs returning customers and top countries. Plus the active coupons nobody used in the period.
 * **SEO score and problem list for every page, post and product** — weakest first, with a checklist (title, meta description, text length, image alt text, headings, links, photos, reviews, SKU, stock). Works with Yoast SEO, Rank Math, All in One SEO, SEOPress and Elementor pages.
-* Works without WooCommerce too — then you see visitors and SEO scores for pages and posts.
+* **CSV export** of every report, for any period.
+* **Exclude** logged-in roles and IP addresses (your office), and choose which roles may see the reports.
 
 = Privacy friendly =
 
 * No cookies and no IP addresses stored. A visitor is counted once per day using a one-way code that changes every day.
+* The country comes from the browser's time zone — no IP lookup and no outside service.
+* To work out visits, entry and exit pages and the real-time view, each page view is kept for 4 days with that daily code only; after that only daily totals remain.
 * Logged-in staff (administrators, shop managers, editors — you choose) are not counted.
 * "Do Not Track" is respected by default, and bots are filtered out.
 * Everything is stored in your own WordPress database. This plugin does not send data anywhere.
@@ -35,12 +42,12 @@ Last 7 days: visitors, sales, top pages and products, coupon results and the SEO
 
 Laghavi Ads Hub is a separate paid service by Laghavi Digital. With a plan you receive the **Performance Insight Pro** add-on, which connects your store to your Hub dashboard. There you see:
 
-* Every page, post, product and category with visitors, traffic sources and devices, for any period.
-* Per product: add-to-carts, orders, conversion — and which products are visited but not bought.
+* Profit per product after ad spend, stock vs ads, customer value and segments.
+* Your store next to your ads on Meta, Google, TikTok and more, and which ads really sell.
 * Exactly what to fix for SEO on each page, with its Google searches and positions.
 * AI review of each product page (text, photos, video) with what to change so more visitors buy.
 * Coupons and discount codes, and abandoned carts.
-* Your sales next to your ads on Meta, Google, TikTok and more.
+* AI action plans, alerts and benchmarks.
 
 This free plugin is complete on its own and never sends data. Only the Pro add-on, installed separately, connects to Laghavi Ads Hub. Learn more at https://laghavi.site/performance-insight/
 
@@ -54,11 +61,11 @@ This free plugin is complete on its own and never sends data. Only the Pro add-o
 
 = Do I need WooCommerce? =
 
-No. Without WooCommerce you get visitors and SEO scores for pages and posts. With WooCommerce you also get orders, sales and top products.
+Yes, the plugin is made for WooCommerce stores: orders, sales, products, the store funnel and coupons come from WooCommerce.
 
 = Does it slow my site down? =
 
-No. Pages are not changed. A tiny script (under 1 KB) sends one small request after the page has loaded, and the plugin writes one row update per page per day.
+No. Pages are not changed. A tiny script (about 1 KB) sends one small request after the page has loaded, and one more with the time spent when the visitor leaves. Raw page views are deleted after 4 days.
 
 = Will numbers match Google Analytics? =
 
@@ -72,9 +79,13 @@ The plugin sets no cookies and stores no IP addresses. Check your local law and 
 
 No. This plugin keeps everything in your WordPress database. Only the separate Performance Insight Pro add-on (part of a paid Laghavi Ads Hub plan) sends data, and only after you connect it.
 
-= Why does it keep counting more than 7 days? =
+= How long is data kept? =
 
-So your history is ready if you later connect Laghavi Ads Hub. You choose how long to keep it in **Settings** (default 400 days).
+Daily totals are kept as long as you choose in **Settings** (default 400 days). Raw page views are kept for 4 days only.
+
+= Where do AI assistant visits come from? =
+
+When someone clicks a link to your site inside ChatGPT, Perplexity, Gemini, Copilot, Claude or similar, the visit is counted under **AI assistants** with the assistant's name.
 
 = What happens when I delete the plugin? =
 
@@ -82,12 +93,24 @@ By default all its tables and settings are removed. You can switch that off in *
 
 == Screenshots ==
 
-1. Last 7 days — visitors, orders, sales, conversion, top pages and products.
-2. Top 20 products — visitors, orders, units, sales and conversion.
-3. Top 10 coupon codes.
+1. Dashboard — visitors, visits, bounce rate, sales and conversion with the change vs the period before, real-time visitors and sources.
+2. Products — the store funnel and every product's visitors, orders, units, sales and conversion.
+3. Coupons — sales, discount and customers per code.
 4. SEO scores for every page, post and product.
+5. Visitors — countries, devices, browsers, operating systems, screens and languages.
+6. Traffic sources — search engines, social networks, AI assistants, websites and campaigns.
 
 == Changelog ==
+
+= 1.2.0 =
+* Any period (today, yesterday, 7 / 30 days, this / last month, this year, custom dates) on every report, compared with the period before.
+* Dashboard: visits, bounce rate, time per visit and pages per visit; visitors per day; real-time visitors; top countries.
+* New Visitors screen: countries (from the browser time zone, no IP lookup), devices, browsers, operating systems, screen sizes, languages and visits per day.
+* New Traffic sources screen: search engines, social networks, AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude…), websites, campaigns and source / medium, with orders and sales per channel.
+* Pages & posts: top 100, entry pages, exit pages, site search terms and pages not found (404).
+* Products: store funnel (product views → cart → checkout → orders) and the top 100 products.
+* CSV export of every report.
+* Settings: exclude IP addresses; choose which roles can see the reports.
 
 = 1.1.2 =
 * For the Pro add-on's conversion reports: orders also carry the device type, the landing page path and which ad click IDs the visit had (names only), from WooCommerce's own order attribution. Add-to-cart events report the device type to add-ons.

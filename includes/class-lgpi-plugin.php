@@ -37,6 +37,7 @@ final class LGPI_Plugin {
 	private function __construct() {
 		add_action( 'plugins_loaded', array( $this, 'maybe_upgrade' ) );
 		LGPI_Tracker::init();
+		add_filter( 'user_has_cap', array( 'LGPI_Admin', 'grant_view' ), 10, 4 );
 		if ( is_admin() ) {
 			LGPI_Admin::init();
 		}
@@ -93,6 +94,8 @@ final class LGPI_Plugin {
 				'respect_dnt'   => 1,
 				'keep_days'     => 400,
 				'abandon_after' => 60,
+				'exclude_ips'   => array(),
+				'view_roles'    => array(),
 			)
 		);
 	}

@@ -1,8 +1,9 @@
 <?php
 /**
- * Admin screens (free): a 7-day summary, top pages and products, and every page's SEO score.
- * Full detail — every page and product, sources, longer periods, what to fix, coupons and abandoned carts —
- * is in Laghavi Ads Hub (paid service), connected with the Performance Insight Pro add-on.
+ * Admin screens (free): dashboard with real-time visitors, visitors (countries, devices, browsers…), traffic sources
+ * (search engines, social networks, AI assistants, campaigns), pages (top, entry, exit, site search, not found),
+ * products with the store funnel, coupons and every page's SEO score — for any period, with CSV export.
+ * Ads, profit and AI fixes are in Laghavi Ads Hub (paid service), connected with the Performance Insight Pro add-on.
  *
  * @package PerformanceInsight
  */
@@ -15,6 +16,7 @@ defined( 'ABSPATH' ) || exit;
 class LGPI_Admin {
 
 	const CAP       = 'manage_options';
+	const VIEW      = 'lgpi_view_reports';
 	const HUB       = 'https://laghavi.site/performance-insight/';
 	const LINK_HTML = array(
 		'a' => array(
@@ -26,7 +28,17 @@ class LGPI_Admin {
 		),
 	);
 
-	const PAGES = array( 'lgpi', 'lgpi-pages', 'lgpi-products', 'lgpi-coupons', 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' );
+	const PAGES = array( 'lgpi', 'lgpi-visitors', 'lgpi-sources', 'lgpi-pages', 'lgpi-products', 'lgpi-coupons', 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' );
+
+	/** Date ranges offered above every report. */
+	const RANGES = array( 'today', 'yesterday', '7d', '30d', 'month', 'lastmonth', 'year', 'custom' );
+
+	/**
+	 * The chosen period (worked out once per request).
+	 *
+	 * @var array|null
+	 */
+	private static $range = null;
 
 	/**
 	 * Hooks.
@@ -35,6 +47,7 @@ class LGPI_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_post_lgpi_settings', array( __CLASS__, 'handle_settings' ) );
+		add_action( 'admin_post_lgpi_export', array( __CLASS__, 'handle_export' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( LGPI_FILE ), array( __CLASS__, 'action_links' ) );
 	}
 
@@ -61,14 +74,16 @@ class LGPI_Admin {
 	 * Menu.
 	 */
 	public static function menu() {
-		add_menu_page( __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi', array( __CLASS__, 'render' ), 'dashicons-chart-area', 56 );
-		add_submenu_page( 'lgpi', __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ), __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi', array( __CLASS__, 'render' ) );
-		add_submenu_page( 'lgpi', __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi-pages', array( __CLASS__, 'render' ) );
+		add_menu_page( __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi', array( __CLASS__, 'render' ), 'dashicons-chart-area', 56 );
+		add_submenu_page( 'lgpi', __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ), __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi', array( __CLASS__, 'render' ) );
+		add_submenu_page( 'lgpi', __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-visitors', array( __CLASS__, 'render' ) );
+		add_submenu_page( 'lgpi', __( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ), __( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-sources', array( __CLASS__, 'render' ) );
+		add_submenu_page( 'lgpi', __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-pages', array( __CLASS__, 'render' ) );
 		if ( LGPI_Plugin::has_woo() ) {
-			add_submenu_page( 'lgpi', __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi-products', array( __CLASS__, 'render' ) );
-			add_submenu_page( 'lgpi', __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi-coupons', array( __CLASS__, 'render' ) );
+			add_submenu_page( 'lgpi', __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-products', array( __CLASS__, 'render' ) );
+			add_submenu_page( 'lgpi', __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-coupons', array( __CLASS__, 'render' ) );
 		}
-		add_submenu_page( 'lgpi', __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi-seo', array( __CLASS__, 'render' ) );
+		add_submenu_page( 'lgpi', __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-seo', array( __CLASS__, 'render' ) );
 		add_submenu_page( 'lgpi', __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ), __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ) . ' <span class="lgpi-menu-pro">Pro</span>', self::CAP, 'lgpi-connect', array( __CLASS__, 'render' ) );
 		add_submenu_page( 'lgpi', __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ), __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi-settings', array( __CLASS__, 'render' ) );
 	}
@@ -77,15 +92,21 @@ class LGPI_Admin {
 	 * Every screen.
 	 */
 	public static function render() {
-		if ( ! current_user_can( self::CAP ) ) {
+		if ( ! current_user_can( self::VIEW ) ) {
 			return;
 		}
 		$page = self::current_page();
 		$page = '' !== $page ? $page : 'lgpi';
+		if ( in_array( $page, array( 'lgpi-connect', 'lgpi-settings' ), true ) && ! current_user_can( self::CAP ) ) {
+			return;
+		}
 		echo '<div class="wrap lgpi">';
 		echo '<h1 class="screen-reader-text">' . esc_html__( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ) . '</h1>';
 		self::nav( $page );
 		self::notices();
+		if ( ! in_array( $page, array( 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' ), true ) ) {
+			self::range_bar( $page );
+		}
 		$item = sanitize_text_field( self::view_arg( 'item' ) );
 		if ( $item && in_array( $page, array( 'lgpi', 'lgpi-pages', 'lgpi-products', 'lgpi-seo' ), true ) && preg_match( '/^([a-z0-9_\-]{1,20}):(\d+)$/', $item, $m ) ) {
 			self::page_item( $m[1], (int) $m[2], $page );
@@ -93,6 +114,12 @@ class LGPI_Admin {
 			return;
 		}
 		switch ( $page ) {
+			case 'lgpi-visitors':
+				self::page_visitors();
+				break;
+			case 'lgpi-sources':
+				self::page_sources();
+				break;
 			case 'lgpi-pages':
 				self::page_pages();
 				break;
@@ -125,18 +152,20 @@ class LGPI_Admin {
 	 */
 	private static function nav( $page ) {
 		$items = array(
-			'lgpi'       => array( 'dashicons-dashboard', __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ) ),
-			'lgpi-pages' => array( 'dashicons-admin-page', __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ) ),
+			'lgpi'          => array( 'dashicons-dashboard', __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ) ),
+			'lgpi-visitors' => array( 'dashicons-groups', __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) ),
+			'lgpi-sources'  => array( 'dashicons-randomize', __( 'Sources', 'laghavi-performance-insight-for-woocommerce' ) ),
+			'lgpi-pages'    => array( 'dashicons-admin-page', __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ) ),
 		);
 		if ( LGPI_Plugin::has_woo() ) {
 			$items['lgpi-products'] = array( 'dashicons-products', __( 'Products', 'laghavi-performance-insight-for-woocommerce' ) );
 			$items['lgpi-coupons']  = array( 'dashicons-tickets-alt', __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ) );
 		}
-		$items += array(
-			'lgpi-seo'      => array( 'dashicons-search', __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ) ),
-			'lgpi-connect'  => array( 'dashicons-awards', __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ) ),
-			'lgpi-settings' => array( 'dashicons-admin-generic', __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ) ),
-		);
+		$items['lgpi-seo'] = array( 'dashicons-search', __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ) );
+		if ( current_user_can( self::CAP ) ) {
+			$items['lgpi-connect']  = array( 'dashicons-awards', __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ) );
+			$items['lgpi-settings'] = array( 'dashicons-admin-generic', __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ) );
+		}
 		echo '<div class="lgpi-top"><a class="lgpi-logo" href="' . esc_url( self::url( 'lgpi' ) ) . '"><span>PI</span></a><nav>';
 		foreach ( $items as $slug => $it ) {
 			echo '<a href="' . esc_url( self::url( $slug ) ) . '" class="' . esc_attr( $slug === $page ? 'on' : '' ) . '"><span class="dashicons ' . esc_attr( $it[0] ) . '"></span>' . esc_html( $it[1] ) . '</a>';
@@ -160,44 +189,195 @@ class LGPI_Admin {
 	}
 
 	/**
-	 * Dashboard: last 7 days, top 5 pages and products, and what the Hub adds.
+	 * Whole-site totals for a period: views, visitors, sources and devices.
+	 *
+	 * @param string $since Y-m-d.
+	 * @param string $until Y-m-d.
+	 * @return array
+	 */
+	private static function site_totals( $since, $until ) {
+		$t = array(
+			'views'    => 0,
+			'visitors' => 0,
+			'src'      => array_fill_keys( LGPI_DB::SOURCES, 0 ),
+			'dev'      => array_fill_keys( LGPI_DB::DEVICES, 0 ),
+			'daily'    => array(),
+		);
+		foreach ( LGPI_DB::site_daily( $since, $until ) as $r ) {
+			$t['views']               += (int) $r['views'];
+			$t['visitors']            += (int) $r['visitors'];
+			$t['daily'][ $r['day'] ]   = (int) $r['visitors'];
+			foreach ( LGPI_DB::SOURCES as $k ) {
+				$t['src'][ $k ] += (int) ( $r[ 'src_' . $k ] ?? 0 );
+			}
+			foreach ( LGPI_DB::DEVICES as $k ) {
+				$t['dev'][ $k ] += (int) ( $r[ 'dev_' . $k ] ?? 0 );
+			}
+		}
+		$v = array(
+			'visits'  => 0,
+			'bounces' => 0,
+			'pages'   => 0,
+			'seconds' => 0,
+		);
+		foreach ( LGPI_DB::visits_daily( $since, $until ) as $row ) {
+			foreach ( $v as $k => $n ) {
+				$v[ $k ] = $n + (int) $row[ $k ];
+			}
+		}
+		$t['visits']      = $v['visits'];
+		$t['bounce']      = $v['visits'] ? $v['bounces'] / $v['visits'] * 100 : null;
+		$t['avg_seconds'] = $v['visits'] ? $v['seconds'] / $v['visits'] : null;
+		$t['per_visit']   = $v['visits'] ? $v['pages'] / $v['visits'] : null;
+		return $t;
+	}
+
+	/**
+	 * Labels of the traffic sources.
+	 *
+	 * @return array
+	 */
+	private static function source_labels() {
+		return array(
+			'search'   => __( 'Search engines', 'laghavi-performance-insight-for-woocommerce' ),
+			'social'   => __( 'Social media', 'laghavi-performance-insight-for-woocommerce' ),
+			'ai'       => __( 'AI assistants', 'laghavi-performance-insight-for-woocommerce' ),
+			'paid'     => __( 'Paid ads', 'laghavi-performance-insight-for-woocommerce' ),
+			'direct'   => __( 'Direct', 'laghavi-performance-insight-for-woocommerce' ),
+			'referral' => __( 'Other websites', 'laghavi-performance-insight-for-woocommerce' ),
+			'email'    => __( 'Email', 'laghavi-performance-insight-for-woocommerce' ),
+		);
+	}
+
+	/**
+	 * Labels of the device types.
+	 *
+	 * @return array
+	 */
+	private static function device_labels() {
+		return array(
+			'mobile'  => __( 'Mobile', 'laghavi-performance-insight-for-woocommerce' ),
+			'tablet'  => __( 'Tablet', 'laghavi-performance-insight-for-woocommerce' ),
+			'desktop' => __( 'Desktop', 'laghavi-performance-insight-for-woocommerce' ),
+		);
+	}
+
+	/**
+	 * Bar chart of visitors per day (per week when the period is long).
+	 *
+	 * @param array  $daily Y-m-d => visitors.
+	 * @param string $since Y-m-d.
+	 * @param string $until Y-m-d.
+	 */
+	private static function day_chart( $daily, $since, $until ) {
+		$days = (int) round( ( strtotime( $until ) - strtotime( $since ) ) / DAY_IN_SECONDS ) + 1;
+		$week = $days > 62;
+		$bars = array();
+		for ( $d = $since; $d <= $until; $d = gmdate( 'Y-m-d', strtotime( $d . ' +1 day' ) ) ) {
+			$k            = $week ? gmdate( 'Y-m-d', strtotime( $d . ' -' . ( (int) gmdate( 'N', strtotime( $d ) ) - 1 ) . ' days' ) ) : $d;
+			$bars[ $k ]   = ( $bars[ $k ] ?? 0 ) + (int) ( $daily[ $d ] ?? 0 );
+		}
+		$max = max( 1, max( $bars ) );
+		echo '<div class="lgpi-days' . ( count( $bars ) > 20 ? ' dense' : '' ) . '">';
+		foreach ( $bars as $d => $n ) {
+			$label = $week ? date_i18n( 'j M', strtotime( $d ) ) : date_i18n( count( $bars ) > 20 ? 'j' : 'D j', strtotime( $d ) );
+			echo '<div class="lgpi-day" title="' . esc_attr( ( $week ? __( 'Week of', 'laghavi-performance-insight-for-woocommerce' ) . ' ' : '' ) . date_i18n( 'j M Y', strtotime( $d ) ) . ': ' . number_format_i18n( $n ) ) . '"><b style="height:' . esc_attr( (string) round( $n / $max * 100 ) ) . '%"></b><span>' . esc_html( $label ) . '</span><em>' . esc_html( number_format_i18n( $n ) ) . '</em></div>';
+		}
+		echo '</div>';
+		if ( $week ) {
+			echo '<p class="lgpi-muted">' . esc_html__( 'One bar per week.', 'laghavi-performance-insight-for-woocommerce' ) . '</p>';
+		}
+	}
+
+	/**
+	 * Visitors on the site right now (last 30 minutes) and the latest page views.
+	 */
+	private static function realtime_card() {
+		$hits     = LGPI_DB::hits_since( time() - 30 * MINUTE_IN_SECONDS, 2000 );
+		$visitors = count( array_unique( array_column( $hits, 'v' ) ) );
+		$labels   = self::source_labels();
+		echo '<div class="lgpi-card lgpi-live"><h3><span class="lgpi-dot"></span>' . esc_html__( 'Right now', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		echo '<div class="lgpi-livenum"><strong>' . esc_html( number_format_i18n( $visitors ) ) . '</strong><span>' . esc_html__( 'visitors in the last 30 minutes', 'laghavi-performance-insight-for-woocommerce' ) . ' · ' . esc_html( sprintf( /* translators: %s: page views */ __( '%s page views', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( count( $hits ) ) ) ) . '</span></div>';
+		if ( ! $hits ) {
+			echo '<p class="lgpi-muted">' . esc_html__( 'Nobody on the site at the moment.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
+			return;
+		}
+		echo '<table class="lgpi-table"><tbody>';
+		foreach ( array_slice( $hits, 0, 8 ) as $h ) {
+			list( $type, $id )    = array_pad( explode( ':', (string) $h['obj'], 2 ), 2, 0 );
+			list( $label, $link ) = self::object_label( $type, (int) $id );
+			$ago                  = max( 0, time() - (int) $h['ts'] );
+			$from                 = '' !== $h['ref'] ? $h['ref'] . ' · ' : ( in_array( $h['src'], array( 'paid', 'email' ), true ) ? $labels[ $h['src'] ] . ' · ' : '' );
+			echo '<tr><td class="lgpi-muted" style="width:56px">' . esc_html( $ago < 60 ? __( 'now', 'laghavi-performance-insight-for-woocommerce' ) : sprintf( /* translators: %d: minutes */ __( '%d min', 'laghavi-performance-insight-for-woocommerce' ), intdiv( $ago, 60 ) ) ) . '</td><td>' . wp_kses( self::item_link( 'lgpi-pages', $type, (int) $id, $label, (string) $link ), self::LINK_HTML ) . '</td><td class="lgpi-muted">' . ( '' !== $h['cc'] ? '<span class="lgpi-flag" title="' . esc_attr( self::country_name( $h['cc'] ) ) . '">' . esc_html( self::flag( $h['cc'] ) ) . '</span> ' : '' ) . esc_html( $from . ( self::device_labels()[ $h['dev'] ] ?? $h['dev'] ) ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
+	/**
+	 * Dashboard: totals with the change vs the previous period, visitors per day, right now, sources, devices,
+	 * top countries, top 5 pages and products, and what the Hub adds.
 	 */
 	private static function page_dashboard() {
-		$until = current_time( 'Y-m-d' );
-		$since = gmdate( 'Y-m-d', strtotime( $until . ' -6 days' ) );
-		$views = 0;
-		$vis   = 0;
-		foreach ( LGPI_DB::site_daily( $since, $until ) as $r ) {
-			$views += (int) $r['views'];
-			$vis   += (int) $r['visitors'];
-		}
-		$woo = LGPI_Plugin::has_woo();
-		$tot = $woo ? LGPI_Store::totals( $since, $until ) : array(
+		list( $since, $until, $label, $psince, $puntil ) = self::range();
+		$cur  = self::site_totals( $since, $until );
+		$prev = self::site_totals( $psince, $puntil );
+		$woo  = LGPI_Plugin::has_woo();
+		$none = array(
 			'orders'  => 0,
 			'revenue' => 0,
 			'aov'     => 0,
 		);
-		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Last 7 days', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'A quick look at your site and store. Your full numbers are in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
-		if ( ! $views ) {
+		$tot  = $woo ? LGPI_Store::totals( $since, $until ) : $none;
+		$ptot = $woo ? LGPI_Store::totals( $psince, $puntil ) : $none;
+		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . '</h2><p>' . esc_html__( 'Your site and store at a glance. Numbers count each visitor once a day, without cookies.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
+		if ( ! $cur['views'] && ! $prev['views'] ) {
 			echo '<div class="lgpi-note">' . esc_html__( 'Counting has started. Numbers appear here after the first visits (staff who are logged in are not counted).', 'laghavi-performance-insight-for-woocommerce' ) . '</div>';
 		}
 		echo '<div class="lgpi-kpis">';
-		self::kpi( __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $vis ), sprintf( /* translators: %s: views */ __( '%s page views', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $views ) ) );
+		self::kpi( __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['visitors'] ), '', self::delta( $cur['visitors'], $prev['visitors'] ) );
+		self::kpi( __( 'Page views', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['views'] ), '', self::delta( $cur['views'], $prev['views'] ) );
+		self::kpi( __( 'Visits', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['visits'] ), null === $cur['per_visit'] ? '' : sprintf( /* translators: %s: pages */ __( '%s pages per visit', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['per_visit'], 1 ) ), self::delta( $cur['visits'], $prev['visits'] ) );
+		self::kpi( __( 'Bounce rate', 'laghavi-performance-insight-for-woocommerce' ), null === $cur['bounce'] ? '–' : number_format_i18n( $cur['bounce'], 1 ) . '%', __( 'visits that saw one page', 'laghavi-performance-insight-for-woocommerce' ), null === $cur['bounce'] || null === $prev['bounce'] ? array() : self::delta( $cur['bounce'], $prev['bounce'], false ) );
+		self::kpi( __( 'Time per visit', 'laghavi-performance-insight-for-woocommerce' ), null === $cur['avg_seconds'] ? '–' : self::duration( $cur['avg_seconds'] ), __( 'average', 'laghavi-performance-insight-for-woocommerce' ), null === $cur['avg_seconds'] || null === $prev['avg_seconds'] ? array() : self::delta( $cur['avg_seconds'], $prev['avg_seconds'] ) );
 		if ( $woo ) {
-			self::kpi( __( 'Orders', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $tot['orders'] ) );
-			self::kpi( __( 'Sales', 'laghavi-performance-insight-for-woocommerce' ), self::money( $tot['revenue'] ) );
-			self::kpi( __( 'Conversion rate', 'laghavi-performance-insight-for-woocommerce' ), $vis ? number_format_i18n( $tot['orders'] / $vis * 100, 2 ) . '%' : '–', __( 'orders ÷ visitors', 'laghavi-performance-insight-for-woocommerce' ) );
+			self::kpi( __( 'Orders', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $tot['orders'] ), '', self::delta( $tot['orders'], $ptot['orders'] ) );
+			self::kpi( __( 'Sales', 'laghavi-performance-insight-for-woocommerce' ), self::money( $tot['revenue'] ), $tot['orders'] ? sprintf( /* translators: %s: amount */ __( 'avg. order %s', 'laghavi-performance-insight-for-woocommerce' ), self::money( $tot['aov'] ) ) : '', self::delta( $tot['revenue'], $ptot['revenue'] ) );
+			$conv  = $cur['visitors'] ? $tot['orders'] / $cur['visitors'] * 100 : null;
+			$pconv = $prev['visitors'] ? $ptot['orders'] / $prev['visitors'] * 100 : null;
+			self::kpi( __( 'Conversion rate', 'laghavi-performance-insight-for-woocommerce' ), null === $conv ? '–' : number_format_i18n( $conv, 2 ) . '%', __( 'orders ÷ visitors', 'laghavi-performance-insight-for-woocommerce' ), null === $conv || null === $pconv ? array() : self::delta( $conv, $pconv ) );
 		}
-		echo '</div><div class="lgpi-grid2"><div class="lgpi-card"><h3>' . esc_html__( 'Top 5 pages', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><table class="lgpi-table"><tbody>';
+		echo '</div><div class="lgpi-grid2 lgpi-wide"><div class="lgpi-card"><h3>' . esc_html__( 'Visitors per day', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		self::day_chart( $cur['daily'], $since, $until );
+		echo '</div>';
+		self::realtime_card();
+		echo '</div><div class="lgpi-grid3"><div class="lgpi-card"><h3>' . esc_html__( 'Where visitors came from', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		self::bars( $cur['src'], self::source_labels() );
+		echo '<p class="lgpi-muted lgpi-more"><a href="' . esc_url( self::url( 'lgpi-sources' ) ) . '">' . esc_html__( 'Search engines, social networks, AI assistants and campaigns', 'laghavi-performance-insight-for-woocommerce' ) . ' →</a></p></div><div class="lgpi-card"><h3>' . esc_html__( 'Devices', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		self::bars( $cur['dev'], self::device_labels() );
+		echo '</div><div class="lgpi-card"><h3>' . esc_html__( 'Top countries', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		$cc = LGPI_DB::dims( 'country', $since, $until, 6 );
+		if ( $cc ) {
+			$vals = array();
+			$lbl  = array();
+			foreach ( $cc as $c ) {
+				$vals[ $c['k'] ] = (int) $c['visitors'];
+				$lbl[ $c['k'] ]  = self::country_name( $c['k'] );
+			}
+			self::bars( $vals, $lbl );
+		} else {
+			echo '<p class="lgpi-muted">' . esc_html__( 'Countries appear with the next visits.', 'laghavi-performance-insight-for-woocommerce' ) . '</p>';
+		}
+		echo '<p class="lgpi-muted lgpi-more"><a href="' . esc_url( self::url( 'lgpi-visitors' ) ) . '">' . esc_html__( 'All countries, browsers and screens', 'laghavi-performance-insight-for-woocommerce' ) . ' →</a></p></div></div>';
+		echo '<div class="lgpi-grid2"><div class="lgpi-card"><h3>' . esc_html__( 'Top 5 pages', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><table class="lgpi-table"><tbody>';
 		$pages = array_slice( LGPI_DB::totals( $since, $until ), 0, 5 );
 		foreach ( $pages as $p ) {
-			list( $label, $link ) = self::object_label( $p['obj_type'], (int) $p['obj_id'] );
-			echo '<tr><td>' . wp_kses( self::item_link( 'lgpi-pages', $p['obj_type'], (int) $p['obj_id'], $label, $link ), self::LINK_HTML ) . ' <span class="lgpi-type">' . esc_html( self::type_label( $p['obj_type'] ) ) . '</span></td><td class="n">' . esc_html( number_format_i18n( (int) $p['visitors'] ) ) . ' <span class="lgpi-muted">' . esc_html__( 'visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</span></td></tr>';
+			list( $plabel, $link ) = self::object_label( $p['obj_type'], (int) $p['obj_id'] );
+			echo '<tr><td>' . wp_kses( self::item_link( 'lgpi-pages', $p['obj_type'], (int) $p['obj_id'], $plabel, $link ), self::LINK_HTML ) . ' <span class="lgpi-type">' . esc_html( self::type_label( $p['obj_type'] ) ) . '</span></td><td class="n">' . esc_html( number_format_i18n( (int) $p['visitors'] ) ) . ' <span class="lgpi-muted">' . esc_html__( 'visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</span></td></tr>';
 		}
 		if ( ! $pages ) {
 			echo '<tr><td class="lgpi-muted">' . esc_html__( 'No visits yet.', 'laghavi-performance-insight-for-woocommerce' ) . '</td></tr>';
 		}
-		echo '</tbody></table><p class="lgpi-muted lgpi-more-hub">' . esc_html__( 'Top 20 on the Pages & posts tab. Every page, its traffic sources and trends — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
+		echo '</tbody></table><p class="lgpi-muted lgpi-more"><a href="' . esc_url( self::url( 'lgpi-pages' ) ) . '">' . esc_html__( 'All pages, entry and exit pages, site search', 'laghavi-performance-insight-for-woocommerce' ) . ' →</a></p></div>';
 		if ( $woo ) {
 			echo '<div class="lgpi-card"><h3>' . esc_html__( 'Top 5 products', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><table class="lgpi-table"><tbody>';
 			$prods = array_slice( array_filter( LGPI_Store::product_rows( $since, $until ), fn( $r ) => $r['units'] > 0 || $r['visitors'] > 0 ), 0, 5 );
@@ -207,7 +387,7 @@ class LGPI_Admin {
 			if ( ! $prods ) {
 				echo '<tr><td class="lgpi-muted">' . esc_html__( 'No sales or visits yet.', 'laghavi-performance-insight-for-woocommerce' ) . '</td></tr>';
 			}
-			echo '</tbody></table><p class="lgpi-muted lgpi-more-hub">' . esc_html__( 'Top 20 on the Products tab. Every product with add-to-carts and conversion — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
+			echo '</tbody></table><p class="lgpi-muted lgpi-more"><a href="' . esc_url( self::url( 'lgpi-products' ) ) . '">' . esc_html__( 'All products and your store funnel', 'laghavi-performance-insight-for-woocommerce' ) . ' →</a></p></div>';
 		}
 		echo '</div>';
 		self::hub_card();
@@ -218,17 +398,17 @@ class LGPI_Admin {
 	 */
 	private static function hub_card() {
 		$items = array(
-			array( 'dashicons-admin-page', __( 'All pages & posts', 'laghavi-performance-insight-for-woocommerce' ), __( 'Beyond your top 20: every page with traffic sources (Google, social, ads, email) and devices.', 'laghavi-performance-insight-for-woocommerce' ) ),
-			array( 'dashicons-products', __( 'All products', 'laghavi-performance-insight-for-woocommerce' ), __( 'Beyond your top 20: add-to-carts, conversion — and products visited but not bought.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-chart-line', __( 'Profit per product', 'laghavi-performance-insight-for-woocommerce' ), __( 'Sales minus product cost, discounts, returns and the ad spend behind each product.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-products', __( 'Stock vs ads', 'laghavi-performance-insight-for-woocommerce' ), __( 'Stop paying for ads on products that are about to sell out; reorder in time.', 'laghavi-performance-insight-for-woocommerce' ) ),
 			array( 'dashicons-search', __( 'What to fix for SEO', 'laghavi-performance-insight-for-woocommerce' ), __( 'The exact fixes for each page, plus its Google searches and positions.', 'laghavi-performance-insight-for-woocommerce' ) ),
 			array( 'dashicons-format-image', __( 'AI product-page review', 'laghavi-performance-insight-for-woocommerce' ), __( 'Why visitors don’t buy, with new text, photo and video ideas.', 'laghavi-performance-insight-for-woocommerce' ) ),
-			array( 'dashicons-tickets-alt', __( 'All coupons', 'laghavi-performance-insight-for-woocommerce' ), __( 'Beyond your top 10: least-used codes, any period, and which ads bring coupon buyers.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-groups', __( 'Customer value', 'laghavi-performance-insight-for-woocommerce' ), __( 'What a customer costs and earns over time, who is about to stop buying, and ready-made segments.', 'laghavi-performance-insight-for-woocommerce' ) ),
 			array( 'dashicons-cart', __( 'Abandoned carts', 'laghavi-performance-insight-for-woocommerce' ), __( 'Carts left behind over time, the products in them and their value.', 'laghavi-performance-insight-for-woocommerce' ) ),
-			array( 'dashicons-calendar-alt', __( '30, 90 & 365 days', 'laghavi-performance-insight-for-woocommerce' ), __( 'Trends and comparisons over any period.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-lightbulb', __( 'AI action plan', 'laghavi-performance-insight-for-woocommerce' ), __( 'One prioritised list of what to do this week, with the money at stake.', 'laghavi-performance-insight-for-woocommerce' ) ),
 			array( 'dashicons-megaphone', __( 'Sales next to your ads', 'laghavi-performance-insight-for-woocommerce' ), __( 'Meta, Google, TikTok and more — which ads really sell.', 'laghavi-performance-insight-for-woocommerce' ) ),
 		);
 		echo '<div class="lgpi-card lgpi-procard"><h3><span class="dashicons dashicons-awards"></span> ' . esc_html__( 'See everything in Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
-		echo '<p>' . esc_html__( 'This plugin is already counting your visits. Connect your store to Laghavi Ads Hub and up to 90 days of history appear in your dashboard straight away.', 'laghavi-performance-insight-for-woocommerce' ) . '</p><div class="lgpi-features">';
+		echo '<p>' . esc_html__( 'This plugin shows what happens on your site. Laghavi Ads Hub adds your ads, costs and profit — and tells you what to do. Connect your store and up to 90 days of history appear straight away.', 'laghavi-performance-insight-for-woocommerce' ) . '</p><div class="lgpi-features">';
 		foreach ( $items as $it ) {
 			echo '<div><span class="dashicons ' . esc_attr( $it[0] ) . '"></span><strong>' . esc_html( $it[1] ) . '</strong><span>' . esc_html( $it[2] ) . '</span></div>';
 		}
@@ -238,13 +418,133 @@ class LGPI_Admin {
 	}
 
 	/**
-	 * Last 7 days as [since, until].
+	 * The chosen period as [since, until].
 	 *
 	 * @return array
 	 */
 	private static function week() {
-		$until = current_time( 'Y-m-d' );
-		return array( gmdate( 'Y-m-d', strtotime( $until . ' -6 days' ) ), $until );
+		$r = self::range();
+		return array( $r[0], $r[1] );
+	}
+
+	/**
+	 * A table of one report dimension (top values with visitors, views and share).
+	 *
+	 * @param string   $dim    Dimension (LGPI_DB::DIMS).
+	 * @param string   $title  Card title.
+	 * @param string   $col    First column name.
+	 * @param callable $label  Formats a value for display (receives the stored value).
+	 * @param int      $limit  Rows.
+	 * @param string   $empty  Text when there is nothing yet.
+	 * @param string   $metric visitors or views (what the share is based on).
+	 * @param string   $count  Name of the count column when $metric is views.
+	 */
+	private static function dim_card( $dim, $title, $col, $label, $limit = 25, $empty = '', $metric = 'visitors', $count = '' ) {
+		list( $since, $until ) = self::week();
+		$rows                  = LGPI_DB::dims( $dim, $since, $until, $limit );
+		$sum                   = array_sum( array_map( 'intval', array_column( $rows, $metric ) ) );
+		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html( $title ) . '</h3>' . wp_kses( self::export_link( $dim ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) . '</div>';
+		if ( ! $rows ) {
+			echo '<p class="lgpi-muted">' . esc_html( '' !== $empty ? $empty : __( 'Nothing yet for this period.', 'laghavi-performance-insight-for-woocommerce' ) ) . '</p></div>';
+			return;
+		}
+		echo '<div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>' . esc_html( $col ) . '</th><th class="n">' . esc_html( 'views' === $metric ? ( '' !== $count ? $count : __( 'Times', 'laghavi-performance-insight-for-woocommerce' ) ) : __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) ) . '</th>' . ( 'views' === $metric ? '' : '<th class="n">' . esc_html__( 'Views', 'laghavi-performance-insight-for-woocommerce' ) . '</th>' ) . '<th class="n">%</th></tr></thead><tbody>';
+		foreach ( $rows as $r ) {
+			$n  = (int) $r[ $metric ];
+			$pc = $sum ? $n / $sum * 100 : 0;
+			echo '<tr><td>' . wp_kses( (string) call_user_func( $label, $r['k'] ), self::LINK_HTML + array( 'span' => array( 'class' => true, 'title' => true ) ) ) . '</td><td class="n">' . esc_html( number_format_i18n( $n ) ) . '</td>' . ( 'views' === $metric ? '' : '<td class="n">' . esc_html( number_format_i18n( (int) $r['views'] ) ) . '</td>' ) . '<td class="n" data-v="' . esc_attr( (string) $pc ) . '"><span class="lgpi-share"><i style="width:' . esc_attr( (string) round( $pc ) ) . '%"></i></span>' . esc_html( number_format_i18n( $pc, 1 ) ) . '%</td></tr>';
+		}
+		echo '</tbody></table></div></div>';
+	}
+
+	/**
+	 * Visitors: visits per day, countries, devices, browsers, operating systems, screen sizes, languages.
+	 */
+	private static function page_visitors() {
+		list( $since, $until, $label ) = self::range();
+		$t                             = self::site_totals( $since, $until );
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html( sprintf( /* translators: %s: period */ __( 'Who visited — %s: where they are, what they use, and how long they stay. Countries come from the visitor’s time zone — no IP lookup.', 'laghavi-performance-insight-for-woocommerce' ), $label ) ) . '</p></div></div>';
+		echo '<div class="lgpi-kpis">';
+		self::kpi( __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $t['visitors'] ) );
+		self::kpi( __( 'Visits', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $t['visits'] ) );
+		self::kpi( __( 'Pages per visit', 'laghavi-performance-insight-for-woocommerce' ), null === $t['per_visit'] ? '–' : number_format_i18n( $t['per_visit'], 1 ) );
+		self::kpi( __( 'Bounce rate', 'laghavi-performance-insight-for-woocommerce' ), null === $t['bounce'] ? '–' : number_format_i18n( $t['bounce'], 1 ) . '%' );
+		self::kpi( __( 'Time per visit', 'laghavi-performance-insight-for-woocommerce' ), null === $t['avg_seconds'] ? '–' : self::duration( $t['avg_seconds'] ) );
+		echo '</div>';
+		$daily = LGPI_DB::visits_daily( $since, $until );
+		if ( $daily ) {
+			echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html__( 'Visits per day', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>' . wp_kses( self::export_link( 'visits' ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) . '</div><div class="lgpi-tablewrap" style="max-height:340px;overflow:auto"><table class="lgpi-table"><thead><tr><th>' . esc_html__( 'Day', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visits', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Pages per visit', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Bounce rate', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Time per visit', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
+			foreach ( array_reverse( $daily, true ) as $d => $v ) {
+				echo '<tr><td>' . esc_html( date_i18n( 'D j M', strtotime( $d ) ) ) . '</td><td class="n">' . esc_html( number_format_i18n( $t['daily'][ $d ] ?? 0 ) ) . '</td><td class="n">' . esc_html( number_format_i18n( $v['visits'] ) ) . '</td><td class="n">' . esc_html( $v['visits'] ? number_format_i18n( $v['pages'] / $v['visits'], 1 ) : '–' ) . '</td><td class="n">' . esc_html( $v['visits'] ? number_format_i18n( $v['bounces'] / $v['visits'] * 100, 1 ) . '%' : '–' ) . '</td><td class="n">' . esc_html( $v['visits'] ? self::duration( $v['seconds'] / $v['visits'] ) : '–' ) . '</td></tr>';
+			}
+			echo '</tbody></table></div><p class="lgpi-muted">' . esc_html__( 'A visit ends after 30 minutes without a new page. Visits are counted from version 1.2.0 on.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
+		}
+		$country = function ( $k ) {
+			return '<span class="lgpi-flag">' . esc_html( self::flag( $k ) ) . '</span> ' . esc_html( self::country_name( $k ) );
+		};
+		$plain   = function ( $k ) {
+			return esc_html( $k );
+		};
+		echo '<div class="lgpi-grid2">';
+		self::dim_card( 'country', __( 'Countries', 'laghavi-performance-insight-for-woocommerce' ), __( 'Country', 'laghavi-performance-insight-for-woocommerce' ), $country, 50 );
+		echo '<div class="lgpi-card"><h3>' . esc_html__( 'Devices', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		self::bars( $t['dev'], self::device_labels() );
+		echo '</div>';
+		self::dim_card( 'browser', __( 'Browsers', 'laghavi-performance-insight-for-woocommerce' ), __( 'Browser', 'laghavi-performance-insight-for-woocommerce' ), $plain );
+		self::dim_card( 'os', __( 'Operating systems', 'laghavi-performance-insight-for-woocommerce' ), __( 'System', 'laghavi-performance-insight-for-woocommerce' ), $plain );
+		self::dim_card( 'screen', __( 'Screen sizes', 'laghavi-performance-insight-for-woocommerce' ), __( 'Screen', 'laghavi-performance-insight-for-woocommerce' ), $plain );
+		self::dim_card(
+			'lang',
+			__( 'Languages', 'laghavi-performance-insight-for-woocommerce' ),
+			__( 'Language', 'laghavi-performance-insight-for-woocommerce' ),
+			function ( $k ) {
+				return esc_html( self::language_name( $k ) );
+			}
+		);
+		echo '</div>';
+	}
+
+	/**
+	 * Traffic sources: channels, search engines, social networks, AI assistants, websites and campaigns.
+	 */
+	private static function page_sources() {
+		list( $since, $until, $label, $psince, $puntil ) = self::range();
+		$t      = self::site_totals( $since, $until );
+		$p      = self::site_totals( $psince, $puntil );
+		$labels = self::source_labels();
+		$orders = LGPI_Plugin::has_woo() ? LGPI_Store::orders_by_source( $since, $until ) : array();
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html( sprintf( /* translators: %s: period */ __( 'Where your visitors came from — %s. A visitor counts once a day, for the source of their first visit.', 'laghavi-performance-insight-for-woocommerce' ), $label ) ) . '</p></div></div>';
+		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html__( 'Channels', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>' . wp_kses( self::export_link( 'channels' ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) . '</div><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>' . esc_html__( 'Channel', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">%</th><th class="n">' . esc_html__( 'Change', 'laghavi-performance-insight-for-woocommerce' ) . '</th>' . ( $orders ? '<th class="n">' . esc_html__( 'Orders', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Sales', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Conversion', 'laghavi-performance-insight-for-woocommerce' ) . '</th>' : '' ) . '</tr></thead><tbody>';
+		$sum = max( 1, array_sum( $t['src'] ) );
+		$src = $t['src'];
+		arsort( $src );
+		foreach ( $src as $k => $n ) {
+			$d = self::delta( $n, $p['src'][ $k ] ?? 0 );
+			$o = $orders[ $k ] ?? array(
+				'orders' => 0,
+				'sales'  => 0.0,
+			);
+			echo '<tr><td>' . esc_html( $labels[ $k ] ?? $k ) . '</td><td class="n">' . esc_html( number_format_i18n( $n ) ) . '</td><td class="n">' . esc_html( number_format_i18n( $n / $sum * 100, 1 ) ) . '%</td><td class="n">' . ( $d ? '<span class="lgpi-delta ' . esc_attr( $d[1] ) . '">' . esc_html( $d[0] ) . '</span>' : '<span class="lgpi-muted">–</span>' ) . '</td>';
+			if ( $orders ) {
+				echo '<td class="n">' . esc_html( number_format_i18n( $o['orders'] ) ) . '</td><td class="n" data-v="' . esc_attr( (string) $o['sales'] ) . '">' . esc_html( self::money( $o['sales'] ) ) . '</td><td class="n">' . esc_html( $n ? number_format_i18n( min( 100, $o['orders'] / $n * 100 ), 2 ) . '%' : '–' ) . '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table></div>' . ( $orders ? '<p class="lgpi-muted">' . esc_html__( 'Orders by the source WooCommerce recorded with each order (order attribution).', 'laghavi-performance-insight-for-woocommerce' ) . '</p>' : '' ) . '</div>';
+		$plain = function ( $k ) {
+			return esc_html( $k );
+		};
+		$site  = function ( $k ) {
+			return esc_html( $k ) . ' <a class="lgpi-ext" href="' . esc_url( 'https://' . $k ) . '" target="_blank" rel="noopener noreferrer">↗</a>';
+		};
+		echo '<div class="lgpi-grid2">';
+		self::dim_card( 'engine', __( 'Search engines', 'laghavi-performance-insight-for-woocommerce' ), __( 'Search engine', 'laghavi-performance-insight-for-woocommerce' ), $plain );
+		self::dim_card( 'social', __( 'Social networks', 'laghavi-performance-insight-for-woocommerce' ), __( 'Network', 'laghavi-performance-insight-for-woocommerce' ), $plain );
+		self::dim_card( 'ai', __( 'AI assistants', 'laghavi-performance-insight-for-woocommerce' ), __( 'Assistant', 'laghavi-performance-insight-for-woocommerce' ), $plain, 25, __( 'No visits from ChatGPT, Perplexity, Gemini, Copilot or other AI assistants yet in this period.', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::dim_card( 'site', __( 'Websites', 'laghavi-performance-insight-for-woocommerce' ), __( 'Website', 'laghavi-performance-insight-for-woocommerce' ), $site, 50 );
+		self::dim_card( 'campaign', __( 'Campaigns', 'laghavi-performance-insight-for-woocommerce' ), __( 'Campaign (utm_campaign)', 'laghavi-performance-insight-for-woocommerce' ), $plain, 50, __( 'No visits with a utm_campaign tag yet. Add ?utm_campaign=… to the links in your ads, emails and posts to see them here.', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::dim_card( 'utm', __( 'Source / medium', 'laghavi-performance-insight-for-woocommerce' ), __( 'utm_source / utm_medium', 'laghavi-performance-insight-for-woocommerce' ), $plain, 50, __( 'No visits with utm_source or utm_medium tags yet.', 'laghavi-performance-insight-for-woocommerce' ) );
+		echo '</div>';
 	}
 
 	/**
@@ -260,10 +560,67 @@ class LGPI_Admin {
 	 * Top 20 pages and posts of the week.
 	 */
 	private static function page_pages() {
-		list( $since, $until ) = self::week();
-		$rows                  = array_slice( LGPI_DB::totals( $since, $until ), 0, 20 );
-		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Top 20 pages & posts', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'Your most visited pages, posts, products and categories in the last 7 days. Click one for its visitors by day, sources and SEO problems.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
-		echo '<div class="lgpi-card"><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>#</th><th>' . esc_html__( 'Page', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Type', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Views', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'From search', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'SEO score', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
+		list( $since, $until, $label ) = self::range();
+		$tab                           = sanitize_key( self::view_arg( 'tab' ) );
+		$tabs                          = array(
+			''         => __( 'Most visited', 'laghavi-performance-insight-for-woocommerce' ),
+			'entry'    => __( 'Entry pages', 'laghavi-performance-insight-for-woocommerce' ),
+			'exit'     => __( 'Exit pages', 'laghavi-performance-insight-for-woocommerce' ),
+			'search'   => __( 'Site search', 'laghavi-performance-insight-for-woocommerce' ),
+			'notfound' => __( 'Pages not found', 'laghavi-performance-insight-for-woocommerce' ),
+		);
+		$tab                           = isset( $tabs[ $tab ] ) ? $tab : '';
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html( sprintf( /* translators: %s: period */ __( '%s. Click a page for its visitors by day, sources and SEO problems.', 'laghavi-performance-insight-for-woocommerce' ), $label ) ) . '</p></div></div>';
+		echo '<div class="lgpi-filters lgpi-tabs">';
+		foreach ( $tabs as $k => $l ) {
+			echo '<a class="' . esc_attr( $tab === $k ? 'on' : '' ) . '" href="' . esc_url( self::url( 'lgpi-pages', array( 'tab' => $k ) ) ) . '">' . esc_html( $l ) . '</a>';
+		}
+		echo '</div>';
+		$page_label = function ( $k ) {
+			list( $type, $id )   = array_pad( explode( ':', (string) $k, 2 ), 2, 0 );
+			list( $name, $link ) = self::object_label( $type, (int) $id );
+			return self::item_link( 'lgpi-pages', $type, (int) $id, $name, (string) $link ) . ' <span class="lgpi-type">' . esc_html( self::type_label( $type ) ) . '</span>';
+		};
+		if ( 'entry' === $tab ) {
+			self::dim_card( 'entry', __( 'Entry pages — where visits start', 'laghavi-performance-insight-for-woocommerce' ), __( 'Page', 'laghavi-performance-insight-for-woocommerce' ), $page_label, 100, __( 'Entry pages appear from tomorrow: each day is worked out once it is over.', 'laghavi-performance-insight-for-woocommerce' ), 'views', __( 'Visits', 'laghavi-performance-insight-for-woocommerce' ) );
+			return;
+		}
+		if ( 'exit' === $tab ) {
+			self::dim_card( 'exit', __( 'Exit pages — where visits end', 'laghavi-performance-insight-for-woocommerce' ), __( 'Page', 'laghavi-performance-insight-for-woocommerce' ), $page_label, 100, __( 'Exit pages appear from tomorrow: each day is worked out once it is over.', 'laghavi-performance-insight-for-woocommerce' ), 'views', __( 'Visits', 'laghavi-performance-insight-for-woocommerce' ) );
+			return;
+		}
+		if ( 'search' === $tab ) {
+			self::dim_card(
+				'search',
+				__( 'What visitors searched for on your site', 'laghavi-performance-insight-for-woocommerce' ),
+				__( 'Search', 'laghavi-performance-insight-for-woocommerce' ),
+				function ( $k ) {
+					return esc_html( $k ) . ' <a class="lgpi-ext" href="' . esc_url( home_url( '/?s=' . rawurlencode( $k ) ) ) . '" target="_blank" rel="noopener">↗</a>';
+				},
+				100,
+				__( 'No searches on your site in this period.', 'laghavi-performance-insight-for-woocommerce' ),
+				'views',
+				__( 'Searches', 'laghavi-performance-insight-for-woocommerce' )
+			);
+			return;
+		}
+		if ( 'notfound' === $tab ) {
+			self::dim_card(
+				'notfound',
+				__( 'Addresses that showed “page not found”', 'laghavi-performance-insight-for-woocommerce' ),
+				__( 'Address', 'laghavi-performance-insight-for-woocommerce' ),
+				function ( $k ) {
+					return esc_html( $k );
+				},
+				100,
+				__( 'No “page not found” errors in this period.', 'laghavi-performance-insight-for-woocommerce' ),
+				'views'
+			);
+			echo '<p class="lgpi-muted">' . esc_html__( 'Redirect the ones that get visits to the right page (for example with a redirect plugin) so visitors and Google don’t hit a dead end.', 'laghavi-performance-insight-for-woocommerce' ) . '</p>';
+			return;
+		}
+		$rows = array_slice( LGPI_DB::totals( $since, $until ), 0, 100 );
+		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html__( 'Most visited', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>' . wp_kses( self::export_link( 'pages' ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) . '</div><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>#</th><th>' . esc_html__( 'Page', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Type', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Views', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'From search', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'SEO score', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
 		$i = 0;
 		foreach ( $rows as $r ) {
 			++$i;
@@ -278,7 +635,7 @@ class LGPI_Admin {
 			echo '<tr><td colspan="7" class="lgpi-muted">' . esc_html__( 'No visits yet.', 'laghavi-performance-insight-for-woocommerce' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
-		self::more_in_hub( __( 'Every page and post, all traffic sources and devices, any period and what to fix on each page — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::more_in_hub( __( 'What to fix on each page, the Google searches it appears for and which ads bring buyers to it — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) );
 		echo '</div>';
 	}
 
@@ -289,8 +646,8 @@ class LGPI_Admin {
 		if ( ! LGPI_Plugin::has_woo() ) {
 			return;
 		}
-		list( $since, $until ) = self::week();
-		$rows                  = array_slice( array_values( array_filter( LGPI_Store::product_rows( $since, $until ), fn( $r ) => $r['units'] > 0 || $r['visitors'] > 0 ) ), 0, 20 );
+		list( $since, $until, $label ) = self::range();
+		$rows                          = array_slice( array_values( array_filter( LGPI_Store::product_rows( $since, $until ), fn( $r ) => $r['units'] > 0 || $r['visitors'] > 0 ) ), 0, 100 );
 		$kinds                 = array(
 			'physical'     => __( 'Physical', 'laghavi-performance-insight-for-woocommerce' ),
 			'digital'      => __( 'Digital', 'laghavi-performance-insight-for-woocommerce' ),
@@ -298,8 +655,9 @@ class LGPI_Admin {
 			'external'     => __( 'External', 'laghavi-performance-insight-for-woocommerce' ),
 			'grouped'      => __( 'Grouped', 'laghavi-performance-insight-for-woocommerce' ),
 		);
-		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Top 20 products', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'Your best products in the last 7 days: visitors, orders, units, sales and how many visitors buy. Click one for its details.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
-		echo '<div class="lgpi-card"><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>#</th><th>' . esc_html__( 'Product', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Type', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Orders', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Units', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Sales', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Conversion', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Products', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html( sprintf( /* translators: %s: period */ __( '%s: how shoppers move from product page to order, and each product’s visitors, orders, units, sales and conversion. Click one for its details.', 'laghavi-performance-insight-for-woocommerce' ), $label ) ) . '</p></div></div>';
+		self::funnel( $since, $until );
+		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html__( 'Products', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>' . wp_kses( self::export_link( 'products' ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) . '</div><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>#</th><th>' . esc_html__( 'Product', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Type', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Orders', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Units', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Sales', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Conversion', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
 		$i = 0;
 		foreach ( $rows as $r ) {
 			++$i;
@@ -310,8 +668,46 @@ class LGPI_Admin {
 			echo '<tr><td colspan="8" class="lgpi-muted">' . esc_html__( 'No sales or visits yet.', 'laghavi-performance-insight-for-woocommerce' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
-		self::more_in_hub( __( 'Every product with add-to-carts, products visited but not bought, abandoned carts and an AI review of each product page — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::more_in_hub( __( 'Profit per product after ad spend, abandoned carts, stock vs ads and an AI review of each product page — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) );
 		echo '</div>';
+	}
+
+	/**
+	 * Store funnel: product page visitors → added to cart → checkout → orders.
+	 *
+	 * @param string $since Y-m-d.
+	 * @param string $until Y-m-d.
+	 */
+	private static function funnel( $since, $until ) {
+		$prod = 0;
+		$atc  = 0;
+		foreach ( LGPI_DB::totals( $since, $until, 'product' ) as $r ) {
+			$prod += (int) $r['visitors'];
+			$atc  += (int) $r['add_to_cart'];
+		}
+		$co = 0;
+		$cp = function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( 'checkout' ) : 0;
+		if ( $cp > 0 ) {
+			foreach ( LGPI_DB::object_daily( 'page', $cp, $since, $until ) as $r ) {
+				$co += (int) $r['visitors'];
+			}
+		}
+		$orders = (int) LGPI_Store::totals( $since, $until )['orders'];
+		$steps  = array(
+			array( __( 'Viewed a product', 'laghavi-performance-insight-for-woocommerce' ), $prod ),
+			array( __( 'Added to cart', 'laghavi-performance-insight-for-woocommerce' ), $atc ),
+			array( __( 'Reached checkout', 'laghavi-performance-insight-for-woocommerce' ), $co ),
+			array( __( 'Ordered', 'laghavi-performance-insight-for-woocommerce' ), $orders ),
+		);
+		$top    = max( 1, $prod );
+		echo '<div class="lgpi-card"><h3>' . esc_html__( 'Store funnel', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><div class="lgpi-funnel">';
+		$prev = null;
+		foreach ( $steps as $st ) {
+			$drop = null !== $prev && $prev > 0 ? 100 - min( 100, $st[1] / $prev * 100 ) : null;
+			echo '<div class="lgpi-step"><span class="lgpi-step-l">' . esc_html( $st[0] ) . '</span><span class="lgpi-step-bar"><i style="width:' . esc_attr( (string) max( 1, round( min( 100, $st[1] / $top * 100 ) ) ) ) . '%"></i></span><strong>' . esc_html( number_format_i18n( $st[1] ) ) . '</strong><em>' . ( null === $drop ? '' : esc_html( sprintf( /* translators: %s: percent */ __( '−%s%% left', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $drop ) ) ) ) . '</em></div>';
+			$prev = $st[1];
+		}
+		echo '</div><p class="lgpi-muted">' . esc_html__( 'Product viewers and checkout visitors are counted once a day; add-to-carts and orders are all of them. The biggest drop is the step to work on first.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
 	}
 
 	/**
@@ -324,7 +720,7 @@ class LGPI_Admin {
 		list( $since, $until ) = self::week();
 		$r                     = LGPI_Store::coupon_report( $since, $until );
 		$countries             = function_exists( 'WC' ) && WC()->countries ? WC()->countries->get_countries() : array();
-		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'How your coupon codes did in the last 7 days: the sales they brought, the discount they cost, and whether new or returning customers used them.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'How your coupon codes did in this period: the sales they brought, the discount they cost, and whether new or returning customers used them.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
 		echo '<div class="lgpi-kpis">';
 		self::kpi( __( 'Codes used', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $r['codes_used'] ), sprintf( /* translators: %s: number of coupons */ __( 'of %s active coupons in your store', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $r['codes_in_store'] ) ) );
 		self::kpi( __( 'Orders with a coupon', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $r['orders_with_code'] ), null === $r['share'] ? __( 'no orders yet', 'laghavi-performance-insight-for-woocommerce' ) : sprintf( /* translators: 1: percent, 2: orders */ __( '%1$s%% of %2$s orders', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $r['share'], 1 ), number_format_i18n( $r['orders'] ) ) );
@@ -346,13 +742,13 @@ class LGPI_Admin {
 			echo '<td>' . ( $where ? wp_kses( implode( ' · ', $where ), array( 'span' => array( 'title' => true ) ) ) : '<span class="lgpi-muted">–</span>' ) . '</td></tr>';
 		}
 		if ( ! $r['codes'] ) {
-			echo '<tr><td colspan="9" class="lgpi-muted">' . esc_html__( 'No coupon codes used in the last 7 days.', 'laghavi-performance-insight-for-woocommerce' ) . '</td></tr>';
+			echo '<tr><td colspan="9" class="lgpi-muted">' . esc_html__( 'No coupon codes used in this period.', 'laghavi-performance-insight-for-woocommerce' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 		self::more_in_hub( __( 'Every coupon over any period, a weekly timeline, which ads bring coupon buyers and abandoned carts — in Laghavi Ads Hub.', 'laghavi-performance-insight-for-woocommerce' ) );
 		echo '</div>';
 		if ( $r['codes_in_store'] ) {
-			echo '<div class="lgpi-card"><h3>' . esc_html__( 'Active coupons nobody used this week', 'laghavi-performance-insight-for-woocommerce' ) . ( $r['unused_count'] > count( $r['unused'] ) ? ' <span class="lgpi-muted">' . esc_html( sprintf( /* translators: %d: coupons */ __( '%d — showing 10', 'laghavi-performance-insight-for-woocommerce' ), $r['unused_count'] ) ) . '</span>' : '' ) . '</h3>';
+			echo '<div class="lgpi-card"><h3>' . esc_html__( 'Active coupons nobody used in this period', 'laghavi-performance-insight-for-woocommerce' ) . ( $r['unused_count'] > count( $r['unused'] ) ? ' <span class="lgpi-muted">' . esc_html( sprintf( /* translators: %d: coupons */ __( '%d — showing 10', 'laghavi-performance-insight-for-woocommerce' ), $r['unused_count'] ) ) . '</span>' : '' ) . '</h3>';
 			if ( $r['unused'] ) {
 				echo '<div class="lgpi-tablewrap"><table class="lgpi-table"><thead><tr><th>' . esc_html__( 'Code', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Offer', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Used (all time)', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Ends', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
 				foreach ( $r['unused'] as $c ) {
@@ -360,7 +756,7 @@ class LGPI_Admin {
 				}
 				echo '</tbody></table></div><p class="lgpi-muted">' . esc_html__( 'Coupons that stay unused are usually not seen: share them in your emails, on social media or in a site banner — or switch them off.', 'laghavi-performance-insight-for-woocommerce' ) . '</p>';
 			} else {
-				echo '<p class="lgpi-muted">' . esc_html__( 'Every active coupon was used this week.', 'laghavi-performance-insight-for-woocommerce' ) . '</p>';
+				echo '<p class="lgpi-muted">' . esc_html__( 'Every active coupon was used in this period.', 'laghavi-performance-insight-for-woocommerce' ) . '</p>';
 			}
 			echo '</div>';
 		}
@@ -379,7 +775,7 @@ class LGPI_Admin {
 		$back                  = 'lgpi' === $from ? 'lgpi' : $from;
 		echo '<p><a class="lgpi-back" href="' . esc_url( self::url( $back ) ) . '">← ' . esc_html__( 'Back', 'laghavi-performance-insight-for-woocommerce' ) . '</a></p>';
 		$seo = self::seo( $type, $id );
-		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . ' <span class="lgpi-type">' . esc_html( self::type_label( $type ) ) . '</span></h2><p>' . esc_html__( 'Last 7 days', 'laghavi-performance-insight-for-woocommerce' ) . ( $link ? ' · <a href="' . esc_url( $link ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the live page', 'laghavi-performance-insight-for-woocommerce' ) . ' ↗</a>' : '' ) . '</p></div>';
+		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . ' <span class="lgpi-type">' . esc_html( self::type_label( $type ) ) . '</span></h2><p>' . esc_html( self::range()[2] ) . ( $link ? ' · <a href="' . esc_url( $link ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the live page', 'laghavi-performance-insight-for-woocommerce' ) . ' ↗</a>' : '' ) . '</p></div>';
 		if ( $seo ) {
 			echo '<div class="lgpi-bigscore">';
 			self::score_badge( $seo['score'] );
@@ -392,7 +788,7 @@ class LGPI_Admin {
 			'visitors' => 0,
 			'atc'      => 0,
 		);
-		$src   = array_fill_keys( array( 'search', 'social', 'paid', 'direct', 'referral', 'email' ), 0 );
+		$src   = array_fill_keys( LGPI_DB::SOURCES, 0 );
 		$dev   = array_fill_keys( array( 'mobile', 'tablet', 'desktop' ), 0 );
 		$daily = array();
 		for ( $d = $since; $d <= $until; $d = gmdate( 'Y-m-d', strtotime( $d . ' +1 day' ) ) ) {
@@ -424,23 +820,10 @@ class LGPI_Admin {
 			self::kpi( __( 'Sales', 'laghavi-performance-insight-for-woocommerce' ), self::money( $s['revenue'] ), sprintf( /* translators: 1: orders, 2: units */ __( '%1$s orders · %2$s units', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $s['orders'] ), number_format_i18n( $s['units'] ) ) );
 			self::kpi( __( 'Added to cart', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $sum['atc'] ), $vis ? sprintf( /* translators: %s: percent */ __( '%s%% of visitors buy', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( min( 100, $s['orders'] / $vis * 100 ), 2 ) ) : '' );
 		}
-		echo '</div><div class="lgpi-grid2"><div class="lgpi-card"><h3>' . esc_html__( 'Visitors per day', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><div class="lgpi-days">';
-		$max = max( 1, max( $daily ) );
-		foreach ( $daily as $d => $n ) {
-			echo '<div class="lgpi-day"><b style="height:' . esc_attr( (string) round( $n / $max * 100 ) ) . '%"></b><span>' . esc_html( date_i18n( 'D j', strtotime( $d ) ) ) . '</span><em>' . esc_html( number_format_i18n( $n ) ) . '</em></div>';
-		}
-		echo '</div></div><div class="lgpi-card"><h3>' . esc_html__( 'Where visitors came from', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
-		self::bars(
-			$src,
-			array(
-				'search'   => __( 'Search engines', 'laghavi-performance-insight-for-woocommerce' ),
-				'social'   => __( 'Social media', 'laghavi-performance-insight-for-woocommerce' ),
-				'paid'     => __( 'Paid ads', 'laghavi-performance-insight-for-woocommerce' ),
-				'direct'   => __( 'Direct', 'laghavi-performance-insight-for-woocommerce' ),
-				'referral' => __( 'Other websites', 'laghavi-performance-insight-for-woocommerce' ),
-				'email'    => __( 'Email', 'laghavi-performance-insight-for-woocommerce' ),
-			)
-		);
+		echo '</div><div class="lgpi-grid2"><div class="lgpi-card"><h3>' . esc_html__( 'Visitors per day', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		self::day_chart( $daily, $since, $until );
+		echo '</div><div class="lgpi-card"><h3>' . esc_html__( 'Where visitors came from', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		self::bars( $src, self::source_labels() );
 		echo '<h3 style="margin-top:14px">' . esc_html__( 'Devices', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
 		self::bars(
 			$dev,
@@ -650,10 +1033,287 @@ class LGPI_Admin {
 	 * @return string
 	 */
 	private static function url( $page, $args = array() ) {
+		$args = array_merge( self::range_args(), $args );
+		$args = array_filter(
+			$args,
+			function ( $v ) {
+				return null !== $v && '' !== $v;
+			}
+		);
 		if ( $args ) {
 			$args['_lgpi'] = wp_create_nonce( 'lgpi_view' );
 		}
 		return add_query_arg( array_merge( array( 'page' => $page ), $args ), admin_url( 'admin.php' ) );
+	}
+
+	/**
+	 * Give report access to the roles chosen in Settings (administrators always have it).
+	 *
+	 * @param array   $allcaps All capabilities of the user.
+	 * @param array   $caps    Capabilities being checked.
+	 * @param array   $args    Arguments.
+	 * @param WP_User $user    User.
+	 * @return array
+	 */
+	public static function grant_view( $allcaps, $caps, $args, $user ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+		if ( in_array( self::VIEW, (array) $caps, true ) && empty( $allcaps[ self::VIEW ] ) ) {
+			$roles = (array) LGPI_Plugin::settings()['view_roles'];
+			if ( ! empty( $allcaps[ self::CAP ] ) || ( $user instanceof WP_User && array_intersect( $roles, (array) $user->roles ) ) ) {
+				$allcaps[ self::VIEW ] = true;
+			}
+		}
+		return $allcaps;
+	}
+
+	/**
+	 * The period to show: [since, until, label, prev_since, prev_until, key] (dates Y-m-d in the site's time zone).
+	 *
+	 * @return array
+	 */
+	private static function range() {
+		if ( null !== self::$range ) {
+			return self::$range;
+		}
+		$key   = sanitize_key( self::view_arg( 'range' ) );
+		$key   = in_array( $key, self::RANGES, true ) ? $key : '7d';
+		$today = current_time( 'Y-m-d' );
+		$day   = function ( $date, $mod ) {
+			return gmdate( 'Y-m-d', strtotime( $date . ' ' . $mod ) );
+		};
+		switch ( $key ) {
+			case 'today':
+				$r = array( $today, $today, __( 'Today', 'laghavi-performance-insight-for-woocommerce' ) );
+				break;
+			case 'yesterday':
+				$y = $day( $today, '-1 day' );
+				$r = array( $y, $y, __( 'Yesterday', 'laghavi-performance-insight-for-woocommerce' ) );
+				break;
+			case '30d':
+				$r = array( $day( $today, '-29 days' ), $today, __( 'Last 30 days', 'laghavi-performance-insight-for-woocommerce' ) );
+				break;
+			case 'month':
+				$r = array( substr( $today, 0, 8 ) . '01', $today, __( 'This month', 'laghavi-performance-insight-for-woocommerce' ) );
+				break;
+			case 'lastmonth':
+				$first = $day( substr( $today, 0, 8 ) . '01', '-1 month' );
+				$r     = array( $first, $day( substr( $today, 0, 8 ) . '01', '-1 day' ), __( 'Last month', 'laghavi-performance-insight-for-woocommerce' ) );
+				break;
+			case 'year':
+				$r = array( substr( $today, 0, 4 ) . '-01-01', $today, __( 'This year', 'laghavi-performance-insight-for-woocommerce' ) );
+				break;
+			case 'custom':
+				$from = sanitize_text_field( self::view_arg( 'from' ) );
+				$to   = sanitize_text_field( self::view_arg( 'to' ) );
+				$ok   = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to );
+				if ( $ok ) {
+					$from = min( $from, $to, $today );
+					$to   = min( max( $from, $to ), $today );
+					$from = max( $from, $day( $to, '-730 days' ) );
+					$r    = array( $from, $to, $from === $to ? date_i18n( get_option( 'date_format' ), strtotime( $from ) ) : date_i18n( 'j M Y', strtotime( $from ) ) . ' – ' . date_i18n( 'j M Y', strtotime( $to ) ) );
+					break;
+				}
+				$key = '7d';
+				// Falls through to the default when the custom dates are missing.
+			default:
+				$r = array( $day( $today, '-6 days' ), $today, __( 'Last 7 days', 'laghavi-performance-insight-for-woocommerce' ) );
+		}
+		$days        = (int) round( ( strtotime( $r[1] ) - strtotime( $r[0] ) ) / DAY_IN_SECONDS ) + 1;
+		$r[3]        = $day( $r[0], '-' . $days . ' days' );
+		$r[4]        = $day( $r[0], '-1 day' );
+		$r[5]        = $key;
+		self::$range = $r;
+		return $r;
+	}
+
+	/**
+	 * Query args that keep the chosen period on every link.
+	 *
+	 * @return array
+	 */
+	private static function range_args() {
+		$r = self::range();
+		if ( '7d' === $r[5] ) {
+			return array();
+		}
+		return 'custom' === $r[5] ? array(
+			'range' => 'custom',
+			'from'  => $r[0],
+			'to'    => $r[1],
+		) : array( 'range' => $r[5] );
+	}
+
+	/**
+	 * Period picker above a report.
+	 *
+	 * @param string $page Current screen.
+	 */
+	private static function range_bar( $page ) {
+		$r      = self::range();
+		$labels = array(
+			'today'     => __( 'Today', 'laghavi-performance-insight-for-woocommerce' ),
+			'yesterday' => __( 'Yesterday', 'laghavi-performance-insight-for-woocommerce' ),
+			'7d'        => __( '7 days', 'laghavi-performance-insight-for-woocommerce' ),
+			'30d'       => __( '30 days', 'laghavi-performance-insight-for-woocommerce' ),
+			'month'     => __( 'This month', 'laghavi-performance-insight-for-woocommerce' ),
+			'lastmonth' => __( 'Last month', 'laghavi-performance-insight-for-woocommerce' ),
+			'year'      => __( 'This year', 'laghavi-performance-insight-for-woocommerce' ),
+		);
+		$keep   = array_filter(
+			array(
+				'item' => sanitize_text_field( self::view_arg( 'item' ) ),
+				'tab'  => sanitize_key( self::view_arg( 'tab' ) ),
+			)
+		);
+		echo '<div class="lgpi-range"><div class="lgpi-filters">';
+		foreach ( $labels as $k => $l ) {
+			$args = array_merge(
+				$keep,
+				array(
+					'range' => $k,
+					'from'  => '',
+					'to'    => '',
+				)
+			);
+			echo '<a class="' . esc_attr( $r[5] === $k ? 'on' : '' ) . '" href="' . esc_url( self::url( $page, $args ) ) . '">' . esc_html( $l ) . '</a>';
+		}
+		echo '</div><form method="get" class="lgpi-custom" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><input type="hidden" name="page" value="' . esc_attr( $page ) . '"><input type="hidden" name="range" value="custom"><input type="hidden" name="_lgpi" value="' . esc_attr( wp_create_nonce( 'lgpi_view' ) ) . '">';
+		foreach ( $keep as $k => $v ) {
+			echo '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
+		}
+		echo '<label>' . esc_html__( 'From', 'laghavi-performance-insight-for-woocommerce' ) . ' <input type="date" name="from" value="' . esc_attr( $r[0] ) . '" max="' . esc_attr( current_time( 'Y-m-d' ) ) . '"></label> <label>' . esc_html__( 'to', 'laghavi-performance-insight-for-woocommerce' ) . ' <input type="date" name="to" value="' . esc_attr( $r[1] ) . '" max="' . esc_attr( current_time( 'Y-m-d' ) ) . '"></label> <button class="button">' . esc_html__( 'Show', 'laghavi-performance-insight-for-woocommerce' ) . '</button></form>';
+		echo '<span class="lgpi-muted lgpi-period">' . esc_html( sprintf( /* translators: 1: period, 2: previous period */ __( '%1$s · compared with %2$s', 'laghavi-performance-insight-for-woocommerce' ), self::fmt_period( $r[0], $r[1] ), self::fmt_period( $r[3], $r[4] ) ) ) . '</span></div>';
+	}
+
+	/**
+	 * "3 – 9 Oct 2026" style dates.
+	 *
+	 * @param string $a Y-m-d.
+	 * @param string $b Y-m-d.
+	 * @return string
+	 */
+	private static function fmt_period( $a, $b ) {
+		return $a === $b ? date_i18n( 'j M Y', strtotime( $a ) ) : date_i18n( 'j M', strtotime( $a ) ) . ' – ' . date_i18n( 'j M Y', strtotime( $b ) );
+	}
+
+	/**
+	 * Change vs the previous period, as "+12%" with a colour class.
+	 *
+	 * @param float $now    This period.
+	 * @param float $before Previous period.
+	 * @param bool  $higher_is_better Whether up is good.
+	 * @return array [text, class] or [] when there is nothing to compare.
+	 */
+	private static function delta( $now, $before, $higher_is_better = true ) {
+		if ( ! $before ) {
+			return array();
+		}
+		$d = ( $now - $before ) / $before * 100;
+		if ( abs( $d ) < 0.5 ) {
+			return array( '±0%', 'flat' );
+		}
+		$good = $higher_is_better ? $d > 0 : $d < 0;
+		return array( ( $d > 0 ? '+' : '' ) . number_format_i18n( $d, abs( $d ) < 10 ? 1 : 0 ) . '%', $good ? 'up' : 'down' );
+	}
+
+	/**
+	 * Seconds as "2m 05s".
+	 *
+	 * @param float $s Seconds.
+	 * @return string
+	 */
+	private static function duration( $s ) {
+		$s = (int) round( $s );
+		return $s >= 60 ? sprintf( '%dm %02ds', intdiv( $s, 60 ), $s % 60 ) : $s . 's';
+	}
+
+	/**
+	 * Country name (WooCommerce's list when available).
+	 *
+	 * @param string $cc Two-letter code.
+	 * @return string
+	 */
+	private static function country_name( $cc ) {
+		static $names = null;
+		if ( null === $names ) {
+			$names = function_exists( 'WC' ) && WC()->countries ? WC()->countries->get_countries() : array();
+		}
+		return isset( $names[ $cc ] ) ? html_entity_decode( $names[ $cc ] ) : $cc;
+	}
+
+	/**
+	 * Name of a browser language code (en → English).
+	 *
+	 * @param string $code Two- or three-letter code.
+	 * @return string
+	 */
+	private static function language_name( $code ) {
+		$names = array(
+			'en' => 'English',
+			'ar' => 'Arabic · العربية',
+			'fr' => 'French · Français',
+			'de' => 'German · Deutsch',
+			'es' => 'Spanish · Español',
+			'it' => 'Italian · Italiano',
+			'pt' => 'Portuguese · Português',
+			'nl' => 'Dutch · Nederlands',
+			'ru' => 'Russian · Русский',
+			'tr' => 'Turkish · Türkçe',
+			'fa' => 'Persian · فارسی',
+			'ur' => 'Urdu · اردو',
+			'hi' => 'Hindi · हिन्दी',
+			'bn' => 'Bengali · বাংলা',
+			'ml' => 'Malayalam · മലയാളം',
+			'ta' => 'Tamil · தமிழ்',
+			'tl' => 'Filipino',
+			'fil' => 'Filipino',
+			'id' => 'Indonesian',
+			'ms' => 'Malay',
+			'zh' => 'Chinese · 中文',
+			'ja' => 'Japanese · 日本語',
+			'ko' => 'Korean · 한국어',
+			'pl' => 'Polish · Polski',
+			'sv' => 'Swedish · Svenska',
+			'he' => 'Hebrew · עברית',
+			'el' => 'Greek · Ελληνικά',
+		);
+		return $names[ $code ] ?? strtoupper( $code );
+	}
+
+	/**
+	 * Flag emoji of a country code.
+	 *
+	 * @param string $cc Two-letter code.
+	 * @return string
+	 */
+	private static function flag( $cc ) {
+		$cc = strtoupper( (string) $cc );
+		if ( ! preg_match( '/^[A-Z]{2}$/', $cc ) ) {
+			return '🌐';
+		}
+		return html_entity_decode( '&#' . ( 0x1F1E6 + ord( $cc[0] ) - 65 ) . ';&#' . ( 0x1F1E6 + ord( $cc[1] ) - 65 ) . ';', ENT_QUOTES, 'UTF-8' );
+	}
+
+	/**
+	 * Link to download a report as CSV for the chosen period.
+	 *
+	 * @param string $report Report key (see handle_export).
+	 * @return string HTML
+	 */
+	private static function export_link( $report ) {
+		$r   = self::range();
+		$url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action' => 'lgpi_export',
+					'report' => $report,
+					'from'   => $r[0],
+					'to'     => $r[1],
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'lgpi_export'
+		);
+		return '<a class="lgpi-export" href="' . esc_url( $url ) . '"><span class="dashicons dashicons-download"></span>' . esc_html__( 'CSV', 'laghavi-performance-insight-for-woocommerce' ) . '</a>';
 	}
 
 	/**
@@ -674,7 +1334,7 @@ class LGPI_Admin {
 	 * @return string Unslashed raw value; callers sanitize it for their own use.
 	 */
 	private static function view_arg( $key ) {
-		if ( ! current_user_can( self::CAP ) || ! isset( $_GET['_lgpi'], $_GET[ $key ] ) ) {
+		if ( ! current_user_can( self::VIEW ) || ! isset( $_GET['_lgpi'], $_GET[ $key ] ) ) {
 			return '';
 		}
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_lgpi'] ) ), 'lgpi_view' ) ) {
@@ -819,9 +1479,11 @@ class LGPI_Admin {
 	 * @param string $label Label.
 	 * @param string $value Value.
 	 * @param string $sub   Sub line.
+	 * @param array  $delta [text, class] change vs the previous period.
 	 */
-	private static function kpi( $label, $value, $sub = '' ) {
-		echo '<div class="lgpi-kpi"><div class="l">' . esc_html( $label ) . '</div><div class="v">' . esc_html( $value ) . '</div>' . ( $sub ? '<div class="s">' . esc_html( $sub ) . '</div>' : '' ) . '</div>';
+	private static function kpi( $label, $value, $sub = '', $delta = array() ) {
+		$d = $delta ? '<span class="lgpi-delta ' . esc_attr( $delta[1] ) . '" title="' . esc_attr__( 'vs the previous period', 'laghavi-performance-insight-for-woocommerce' ) . '">' . esc_html( $delta[0] ) . '</span>' : '';
+		echo '<div class="lgpi-kpi"><div class="l">' . esc_html( $label ) . '</div><div class="v">' . esc_html( $value ) . '</div>' . ( $d ? '<div class="d">' . wp_kses( $d, array( 'span' => array( 'class' => true, 'title' => true ) ) ) . '</div>' : '' ) . ( $sub ? '<div class="s">' . esc_html( $sub ) . '</div>' : '' ) . '</div>';
 	}
 
 	/**
@@ -836,12 +1498,110 @@ class LGPI_Admin {
 		foreach ( $roles as $k => $n ) {
 			echo '<label style="display:inline-block;margin:0 14px 6px 0"><input type="checkbox" name="exclude_roles[]" value="' . esc_attr( $k ) . '" ' . checked( in_array( $k, (array) $s['exclude_roles'], true ), true, false ) . '> ' . esc_html( translate_user_role( $n ) ) . '</label>';
 		}
-		echo '</td></tr><tr><th>' . esc_html__( 'Do Not Track', 'laghavi-performance-insight-for-woocommerce' ) . '</th><td><label><input type="checkbox" name="respect_dnt" value="1" ' . checked( (int) $s['respect_dnt'], 1, false ) . '> ' . esc_html__( 'Don’t count browsers that ask not to be tracked', 'laghavi-performance-insight-for-woocommerce' ) . '</label></td></tr>';
+		echo '</td></tr><tr><th>' . esc_html__( 'Don’t count these IP addresses', 'laghavi-performance-insight-for-woocommerce' ) . '</th><td><textarea name="exclude_ips" rows="3" cols="40" class="code" placeholder="203.0.113.7&#10;192.168.*">' . esc_textarea( implode( "\n", (array) $s['exclude_ips'] ) ) . '</textarea><p class="description">' . esc_html__( 'One per line, for example your office. End with * to skip a whole range.', 'laghavi-performance-insight-for-woocommerce' ) . ' ' . esc_html( sprintf( /* translators: %s: IP address */ __( 'Your address now: %s', 'laghavi-performance-insight-for-woocommerce' ), self::visitor_ip() ) ) . '</p></td></tr>';
+		echo '<tr><th>' . esc_html__( 'Who can see the reports', 'laghavi-performance-insight-for-woocommerce' ) . '</th><td>';
+		foreach ( $roles as $k => $n ) {
+			if ( 'administrator' === $k ) {
+				continue;
+			}
+			echo '<label style="display:inline-block;margin:0 14px 6px 0"><input type="checkbox" name="view_roles[]" value="' . esc_attr( $k ) . '" ' . checked( in_array( $k, (array) $s['view_roles'], true ), true, false ) . '> ' . esc_html( translate_user_role( $n ) ) . '</label>';
+		}
+		echo '<p class="description">' . esc_html__( 'Administrators always can. Others only see the reports, not these settings.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></td></tr><tr><th>' . esc_html__( 'Do Not Track', 'laghavi-performance-insight-for-woocommerce' ) . '</th><td><label><input type="checkbox" name="respect_dnt" value="1" ' . checked( (int) $s['respect_dnt'], 1, false ) . '> ' . esc_html__( 'Don’t count browsers that ask not to be tracked', 'laghavi-performance-insight-for-woocommerce' ) . '</label></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Keep history for', 'laghavi-performance-insight-for-woocommerce' ) . '</th><td><select name="keep_days">';
 		foreach ( array( 90, 180, 400, 730 ) as $d ) {
 			echo '<option value="' . esc_attr( (string) $d ) . '" ' . selected( (int) $s['keep_days'], $d, false ) . '>' . esc_html( sprintf( /* translators: %d: days */ __( '%d days', 'laghavi-performance-insight-for-woocommerce' ), $d ) ) . '</option>';
 		}
 		echo '</select></td></tr><tr><th>' . esc_html__( 'Delete data when the plugin is deleted', 'laghavi-performance-insight-for-woocommerce' ) . '</th><td><label><input type="checkbox" name="delete_on_uninstall" value="1" ' . checked( (int) get_option( 'lgpi_delete_on_uninstall', 1 ), 1, false ) . '> ' . esc_html__( 'Yes, remove all Performance Insight tables and settings', 'laghavi-performance-insight-for-woocommerce' ) . '</label></td></tr></table><p><button class="button button-primary">' . esc_html__( 'Save', 'laghavi-performance-insight-for-woocommerce' ) . '</button></p></form></div>';
+	}
+
+	/**
+	 * The current visitor's IP address (shown in Settings so you can exclude your own).
+	 *
+	 * @return string
+	 */
+	private static function visitor_ip() {
+		foreach ( array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR' ) as $h ) {
+			if ( ! empty( $_SERVER[ $h ] ) ) {
+				return trim( explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $h ] ) ) )[0] );
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Download one report as CSV (any period up to 2 years).
+	 */
+	public static function handle_export() {
+		check_admin_referer( 'lgpi_export' );
+		if ( ! current_user_can( self::VIEW ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'laghavi-performance-insight-for-woocommerce' ) );
+		}
+		$report = isset( $_GET['report'] ) ? sanitize_key( wp_unslash( $_GET['report'] ) ) : '';
+		$from   = isset( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '';
+		$to     = isset( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '';
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) || $from > $to ) {
+			wp_die( esc_html__( 'Invalid dates.', 'laghavi-performance-insight-for-woocommerce' ) );
+		}
+		$rows = array();
+		if ( 'pages' === $report ) {
+			$rows[] = array( 'type', 'id', 'title', 'url', 'visitors', 'views', 'add_to_cart', 'from_search', 'from_social', 'from_ai', 'from_paid' );
+			foreach ( LGPI_DB::totals( $from, $to ) as $r ) {
+				list( $title, $url ) = self::object_label( $r['obj_type'], (int) $r['obj_id'] );
+				$rows[]              = array( $r['obj_type'], $r['obj_id'], $title, (string) $url, $r['visitors'], $r['views'], $r['add_to_cart'], $r['src_search'], $r['src_social'], $r['src_ai'], $r['src_paid'] );
+			}
+		} elseif ( 'products' === $report && LGPI_Plugin::has_woo() ) {
+			$rows[] = array( 'id', 'product', 'visitors', 'orders', 'units', 'sales', 'conversion_pct' );
+			foreach ( LGPI_Store::product_rows( $from, $to ) as $r ) {
+				$rows[] = array( $r['id'], $r['name'], $r['visitors'], $r['orders'], $r['units'], round( (float) $r['revenue'], 2 ), null === $r['conversion'] ? '' : $r['conversion'] );
+			}
+		} elseif ( 'channels' === $report ) {
+			$t      = self::site_totals( $from, $to );
+			$rows[] = array( 'channel', 'visitors' );
+			foreach ( self::source_labels() as $k => $l ) {
+				$rows[] = array( $l, $t['src'][ $k ] ?? 0 );
+			}
+		} elseif ( 'visits' === $report ) {
+			$rows[] = array( 'day', 'visits', 'bounces', 'pages', 'seconds' );
+			foreach ( LGPI_DB::visits_daily( $from, $to ) as $d => $v ) {
+				$rows[] = array( $d, $v['visits'], $v['bounces'], $v['pages'], $v['seconds'] );
+			}
+		} elseif ( isset( LGPI_DB::DIMS[ $report ] ) ) {
+			$rows[] = array( LGPI_DB::DIMS[ $report ], 'visitors', 'views' );
+			foreach ( LGPI_DB::dims( $report, $from, $to, 5000 ) as $r ) {
+				$k = $r['k'];
+				if ( in_array( $report, array( 'entry', 'exit' ), true ) ) {
+					list( $type, $id ) = array_pad( explode( ':', $k, 2 ), 2, 0 );
+					$k                 = self::object_label( $type, (int) $id )[0];
+				} elseif ( 'country' === $report ) {
+					$k = self::country_name( $k );
+				}
+				$rows[] = array( $k, $r['visitors'], $r['views'] );
+			}
+		} else {
+			wp_die( esc_html__( 'Unknown report.', 'laghavi-performance-insight-for-woocommerce' ) );
+		}
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="performance-insight-' . $report . '-' . $from . '-' . $to . '.csv"' );
+		echo "\xEF\xBB\xBF"; // UTF-8 marker so Excel shows accents and Arabic correctly.
+		foreach ( $rows as $row ) {
+			echo implode( ',', array_map( array( __CLASS__, 'csv_cell' ), $row ) ) . "\r\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV cells are quoted by csv_cell().
+		}
+		exit;
+	}
+
+	/**
+	 * One quoted CSV cell (formula characters neutralised so spreadsheets don't run them).
+	 *
+	 * @param mixed $v Value.
+	 * @return string
+	 */
+	public static function csv_cell( $v ) {
+		$v = (string) $v;
+		if ( '' !== $v && in_array( $v[0], array( '=', '+', '-', '@' ), true ) && ! is_numeric( $v ) ) {
+			$v = "'" . $v;
+		}
+		return '"' . str_replace( '"', '""', $v ) . '"';
 	}
 
 	/**
@@ -878,6 +1638,10 @@ class LGPI_Admin {
 		$s['exclude_roles'] = array_values( array_intersect( $roles, array_keys( wp_roles()->get_names() ) ) );
 		$s['respect_dnt']   = empty( $_POST['respect_dnt'] ) ? 0 : 1;
 		$s['keep_days']     = in_array( (int) ( $_POST['keep_days'] ?? 400 ), array( 90, 180, 400, 730 ), true ) ? (int) $_POST['keep_days'] : 400;
+		$ips                = isset( $_POST['exclude_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['exclude_ips'] ) ) : '';
+		$s['exclude_ips']   = array_slice( array_values( array_filter( array_map( 'trim', preg_split( '/[\s,]+/', $ips ) ), fn( $ip ) => (bool) preg_match( '/^[0-9a-fA-F:.]+\*?$/', $ip ) ) ), 0, 100 );
+		$view               = isset( $_POST['view_roles'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['view_roles'] ) ) : array();
+		$s['view_roles']    = array_values( array_diff( array_intersect( $view, array_keys( wp_roles()->get_names() ) ), array( 'administrator' ) ) );
 		update_option( 'lgpi_settings', $s );
 		update_option( 'lgpi_delete_on_uninstall', empty( $_POST['delete_on_uninstall'] ) ? 0 : 1 );
 		self::back( 'lgpi-settings', __( 'Saved.', 'laghavi-performance-insight-for-woocommerce' ) );
