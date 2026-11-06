@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Laghavi Performance Insight for WooCommerce
+ * Plugin Name:       Performance Insight – Cookieless Analytics & SEO for WooCommerce
  * Plugin URI:        https://laghavi.site/performance-insight/
- * Description:       Privacy-friendly analytics for your store: visitors, real time, countries, devices, traffic sources (including AI assistants), pages, entry and exit pages, site search, the store funnel, products, coupons and an SEO score for every page — any period, no cookies.
- * Version:           1.2.0
+ * Description:       Privacy-friendly WooCommerce analytics inside your WooCommerce menu: visitors, real time, traffic sources (including ChatGPT and other AI assistants), the store funnel, best-selling products, coupons and an SEO score for every page. No cookies, no Google Analytics needed.
+ * Version:           1.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LGPI_VERSION', '1.2.0' );
+define( 'LGPI_VERSION', '1.3.0' );
 define( 'LGPI_FILE', __FILE__ );
 define( 'LGPI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LGPI_URL', plugin_dir_url( __FILE__ ) );
@@ -30,6 +30,7 @@ require_once LGPI_DIR . 'includes/class-lgpi-db.php';
 require_once LGPI_DIR . 'includes/class-lgpi-tracker.php';
 require_once LGPI_DIR . 'includes/class-lgpi-store.php';
 require_once LGPI_DIR . 'includes/class-lgpi-seo.php';
+require_once LGPI_DIR . 'includes/class-lgpi-stock.php';
 require_once LGPI_DIR . 'includes/class-lgpi-admin.php';
 require_once LGPI_DIR . 'includes/class-lgpi-plugin.php';
 

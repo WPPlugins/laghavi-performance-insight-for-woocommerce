@@ -37,6 +37,7 @@ final class LGPI_Plugin {
 	private function __construct() {
 		add_action( 'plugins_loaded', array( $this, 'maybe_upgrade' ) );
 		LGPI_Tracker::init();
+		LGPI_Stock::init();
 		add_filter( 'user_has_cap', array( 'LGPI_Admin', 'grant_view' ), 10, 4 );
 		if ( is_admin() ) {
 			LGPI_Admin::init();
@@ -60,6 +61,10 @@ final class LGPI_Plugin {
 	 */
 	public static function deactivate() {
 		wp_clear_scheduled_hook( 'lgpi_daily' );
+		// Never leave products hidden once the plugin that would show them again is off.
+		if ( self::has_woo() && function_exists( 'wc_get_product' ) ) {
+			LGPI_Stock::sync_all( false );
+		}
 	}
 
 	/**

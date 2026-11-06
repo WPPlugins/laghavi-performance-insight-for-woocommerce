@@ -28,7 +28,7 @@ class LGPI_Admin {
 		),
 	);
 
-	const PAGES = array( 'lgpi', 'lgpi-visitors', 'lgpi-sources', 'lgpi-pages', 'lgpi-products', 'lgpi-coupons', 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' );
+	const PAGES = array( 'lgpi', 'lgpi-visitors', 'lgpi-sources', 'lgpi-pages', 'lgpi-products', 'lgpi-coupons', 'lgpi-stock', 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' );
 
 	/** Date ranges offered above every report. */
 	const RANGES = array( 'today', 'yesterday', '7d', '30d', 'month', 'lastmonth', 'year', 'custom' );
@@ -44,7 +44,12 @@ class LGPI_Admin {
 	 * Hooks.
 	 */
 	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 60 );
+		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ) );
+		add_action( 'admin_head', array( __CLASS__, 'hide_screens' ) );
+		add_action( 'admin_post_lgpi_review', array( __CLASS__, 'handle_review' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'review_notice' ) );
+		add_action( 'admin_post_lgpi_stock_settings', array( __CLASS__, 'handle_stock_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_post_lgpi_settings', array( __CLASS__, 'handle_settings' ) );
 		add_action( 'admin_post_lgpi_export', array( __CLASS__, 'handle_export' ) );
@@ -61,31 +66,99 @@ class LGPI_Admin {
 	}
 
 	/**
+	 * The Laghavi page, tagged so laghavi.site knows the visit came from this plugin (no data about the store is sent).
+	 *
+	 * @param string $where Which button.
+	 * @return string
+	 */
+	private static function site_url( $where ) {
+		return add_query_arg(
+			array(
+				'utm_source'   => 'wp-plugin',
+				'utm_medium'   => 'performance-insight',
+				'utm_campaign' => sanitize_key( $where ),
+			),
+			self::HUB
+		);
+	}
+
+	/**
 	 * Hub address when connected (else the Laghavi page).
 	 *
 	 * @return string
 	 */
 	private static function hub_url() {
+		// (see site_url() for the plain Laghavi page)
 		$u = (string) apply_filters( 'lgpi_pro_hub_url', '' );
-		return self::connected() && $u ? $u : self::HUB;
+		return self::connected() && $u ? $u : self::site_url( 'upgrade' );
 	}
 
 	/**
-	 * Menu.
+	 * Where our screens live: inside the WooCommerce menu (WooCommerce is required), else under Dashboard.
+	 *
+	 * @return string
+	 */
+	public static function parent_slug() {
+		return LGPI_Plugin::has_woo() ? 'woocommerce' : 'index.php';
+	}
+
+	/**
+	 * Menu: one "Performance Insight" item (and the Pro page) inside WooCommerce. The other screens are
+	 * registered too, so their links keep working, but are reached from the plugin's own tab bar.
 	 */
 	public static function menu() {
-		add_menu_page( __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi', array( __CLASS__, 'render' ), 'dashicons-chart-area', 56 );
-		add_submenu_page( 'lgpi', __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ), __( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi', array( __CLASS__, 'render' ) );
-		add_submenu_page( 'lgpi', __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-visitors', array( __CLASS__, 'render' ) );
-		add_submenu_page( 'lgpi', __( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ), __( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-sources', array( __CLASS__, 'render' ) );
-		add_submenu_page( 'lgpi', __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-pages', array( __CLASS__, 'render' ) );
+		$parent = self::parent_slug();
+		$render = array( __CLASS__, 'render' );
+		add_submenu_page( $parent, __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), __( 'Performance Insight', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi', $render );
+		add_submenu_page( $parent, __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ), __( 'Insight Pro', 'laghavi-performance-insight-for-woocommerce' ) . ' <span class="lgpi-menu-pro">Pro</span>', self::CAP, 'lgpi-connect', $render );
+		$hidden = array(
+			'lgpi-visitors' => array( __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
+			'lgpi-sources'  => array( __( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
+			'lgpi-pages'    => array( __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
+			'lgpi-seo'      => array( __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
+			'lgpi-settings' => array( __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ), self::CAP ),
+		);
 		if ( LGPI_Plugin::has_woo() ) {
-			add_submenu_page( 'lgpi', __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-products', array( __CLASS__, 'render' ) );
-			add_submenu_page( 'lgpi', __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-coupons', array( __CLASS__, 'render' ) );
+			$hidden['lgpi-products'] = array( __( 'Products', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW );
+			$hidden['lgpi-coupons']  = array( __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW );
+			$hidden['lgpi-stock']    = array( __( 'Stock', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW );
 		}
-		add_submenu_page( 'lgpi', __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW, 'lgpi-seo', array( __CLASS__, 'render' ) );
-		add_submenu_page( 'lgpi', __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ), __( 'Laghavi Ads Hub', 'laghavi-performance-insight-for-woocommerce' ) . ' <span class="lgpi-menu-pro">Pro</span>', self::CAP, 'lgpi-connect', array( __CLASS__, 'render' ) );
-		add_submenu_page( 'lgpi', __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ), __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ), self::CAP, 'lgpi-settings', array( __CLASS__, 'render' ) );
+		foreach ( $hidden as $slug => $it ) {
+			/* translators: %s: screen name, e.g. Visitors */
+			add_submenu_page( $parent, sprintf( __( 'Performance Insight: %s', 'laghavi-performance-insight-for-woocommerce' ), $it[0] ), $it[0], $it[1], $slug, $render );
+		}
+		self::$hidden = array_keys( $hidden );
+	}
+
+	/**
+	 * Screens registered in menu() but kept out of the visible menu.
+	 *
+	 * @var array
+	 */
+	private static $hidden = array();
+
+	/**
+	 * Take the extra screens out of the visible menu. Runs on admin_head — after WordPress has checked
+	 * access to the current screen (which needs them registered) and before the menu is printed.
+	 */
+	public static function hide_screens() {
+		foreach ( self::$hidden as $slug ) {
+			remove_submenu_page( self::parent_slug(), $slug );
+		}
+	}
+
+	/**
+	 * Keep "Performance Insight" highlighted in the WooCommerce menu on every one of our screens.
+	 *
+	 * @param string|null $file Current submenu file.
+	 * @return string|null
+	 */
+	public static function submenu_file( $file ) {
+		$page = self::current_page();
+		if ( in_array( $page, self::PAGES, true ) && 'lgpi-connect' !== $page ) {
+			return 'lgpi';
+		}
+		return $file;
 	}
 
 	/**
@@ -110,7 +183,7 @@ class LGPI_Admin {
 		$item = sanitize_text_field( self::view_arg( 'item' ) );
 		if ( $item && in_array( $page, array( 'lgpi', 'lgpi-pages', 'lgpi-products', 'lgpi-seo' ), true ) && preg_match( '/^([a-z0-9_\-]{1,20}):(\d+)$/', $item, $m ) ) {
 			self::page_item( $m[1], (int) $m[2], $page );
-			echo '<p class="lgpi-foot">' . esc_html__( 'Laghavi Performance Insight for WooCommerce by Laghavi Digital', 'laghavi-performance-insight-for-woocommerce' ) . ' · v' . esc_html( LGPI_VERSION ) . '</p></div>';
+			echo '<p class="lgpi-foot">' . esc_html__( 'Performance Insight by Laghavi Digital', 'laghavi-performance-insight-for-woocommerce' ) . ' · v' . esc_html( LGPI_VERSION ) . '</p></div>';
 			return;
 		}
 		switch ( $page ) {
@@ -129,6 +202,9 @@ class LGPI_Admin {
 			case 'lgpi-coupons':
 				self::page_coupons();
 				break;
+			case 'lgpi-stock':
+				self::page_stock();
+				break;
 			case 'lgpi-seo':
 				self::page_seo();
 				break;
@@ -141,7 +217,7 @@ class LGPI_Admin {
 			default:
 				self::page_dashboard();
 		}
-		echo '<p class="lgpi-foot">' . esc_html__( 'Laghavi Performance Insight for WooCommerce by Laghavi Digital', 'laghavi-performance-insight-for-woocommerce' ) . ' · v' . esc_html( LGPI_VERSION ) . '</p>';
+		echo '<p class="lgpi-foot">' . esc_html__( 'Performance Insight by Laghavi Digital', 'laghavi-performance-insight-for-woocommerce' ) . ' · v' . esc_html( LGPI_VERSION ) . '</p>';
 		echo '</div>';
 	}
 
@@ -160,6 +236,7 @@ class LGPI_Admin {
 		if ( LGPI_Plugin::has_woo() ) {
 			$items['lgpi-products'] = array( 'dashicons-products', __( 'Products', 'laghavi-performance-insight-for-woocommerce' ) );
 			$items['lgpi-coupons']  = array( 'dashicons-tickets-alt', __( 'Coupons', 'laghavi-performance-insight-for-woocommerce' ) );
+			$items['lgpi-stock']    = array( 'dashicons-archive', __( 'Stock', 'laghavi-performance-insight-for-woocommerce' ) );
 		}
 		$items['lgpi-seo'] = array( 'dashicons-search', __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ) );
 		if ( current_user_can( self::CAP ) ) {
@@ -168,13 +245,18 @@ class LGPI_Admin {
 		}
 		echo '<div class="lgpi-top"><a class="lgpi-logo" href="' . esc_url( self::url( 'lgpi' ) ) . '"><span>PI</span></a><nav>';
 		foreach ( $items as $slug => $it ) {
-			echo '<a href="' . esc_url( self::url( $slug ) ) . '" class="' . esc_attr( $slug === $page ? 'on' : '' ) . '"><span class="dashicons ' . esc_attr( $it[0] ) . '"></span>' . esc_html( $it[1] ) . '</a>';
+			$badge = '';
+			if ( 'lgpi-stock' === $slug ) {
+				$al    = LGPI_Stock::alerts();
+				$badge = $al['out'] + $al['low'] ? '<em class="lgpi-badge">' . esc_html( number_format_i18n( $al['out'] + $al['low'] ) ) . '</em>' : '';
+			}
+			echo '<a href="' . esc_url( self::url( $slug ) ) . '" class="' . esc_attr( $slug === $page ? 'on' : '' ) . '"><span class="dashicons ' . esc_attr( $it[0] ) . '"></span>' . esc_html( $it[1] ) . wp_kses( $badge, array( 'em' => array( 'class' => true ) ) ) . '</a>';
 		}
 		echo '</nav>';
 		if ( self::connected() ) {
 			echo '<a class="lgpi-cta" href="' . esc_url( self::hub_url() ) . '" target="_blank" rel="noopener"><span class="dashicons dashicons-external"></span>' . esc_html__( 'Open your full dashboard', 'laghavi-performance-insight-for-woocommerce' ) . '</a>';
 		} else {
-			echo '<a class="lgpi-cta" href="' . esc_url( self::HUB ) . '" target="_blank" rel="noopener"><span class="dashicons dashicons-awards"></span>' . esc_html__( 'Get the full dashboard', 'laghavi-performance-insight-for-woocommerce' ) . '</a>';
+			echo '<a class="lgpi-cta" href="' . esc_url( self::url( 'lgpi-connect' ) ) . '"><span class="dashicons dashicons-awards"></span>' . esc_html__( 'Get the full dashboard', 'laghavi-performance-insight-for-woocommerce' ) . '</a>';
 		}
 		echo '</div>';
 	}
@@ -349,6 +431,7 @@ class LGPI_Admin {
 		echo '</div><div class="lgpi-grid2 lgpi-wide"><div class="lgpi-card"><h3>' . esc_html__( 'Visitors per day', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
 		self::day_chart( $cur['daily'], $since, $until );
 		echo '</div>';
+		self::stock_alert_card();
 		self::realtime_card();
 		echo '</div><div class="lgpi-grid3"><div class="lgpi-card"><h3>' . esc_html__( 'Where visitors came from', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
 		self::bars( $cur['src'], self::source_labels() );
@@ -763,6 +846,139 @@ class LGPI_Admin {
 	}
 
 	/**
+	 * Stock alert strip on the Dashboard (only when something is out of stock or low).
+	 */
+	private static function stock_alert_card() {
+		if ( ! LGPI_Plugin::has_woo() ) {
+			return;
+		}
+		$a = LGPI_Stock::alerts();
+		if ( ! $a['out'] && ! $a['low'] && ! $a['soon'] ) {
+			return;
+		}
+		$parts = array();
+		if ( $a['out'] ) {
+			/* translators: %d: products */
+			$parts[] = '<span class="lgpi-pill st-out">' . esc_html( sprintf( _n( '%d out of stock', '%d out of stock', $a['out'], 'laghavi-performance-insight-for-woocommerce' ), $a['out'] ) ) . '</span>';
+		}
+		if ( $a['low'] ) {
+			/* translators: %d: products */
+			$parts[] = '<span class="lgpi-pill st-low">' . esc_html( sprintf( _n( '%d low on stock', '%d low on stock', $a['low'], 'laghavi-performance-insight-for-woocommerce' ), $a['low'] ) ) . '</span>';
+		}
+		if ( $a['soon'] ) {
+			/* translators: %d: products */
+			$parts[] = '<span class="lgpi-pill st-soon">' . esc_html( sprintf( _n( '%d runs out within a week', '%d run out within a week', $a['soon'], 'laghavi-performance-insight-for-woocommerce' ), $a['soon'] ) ) . '</span>';
+		}
+		echo '<div class="lgpi-note lgpi-stockstrip"><span class="dashicons dashicons-archive"></span> <strong>' . esc_html__( 'Stock alerts', 'laghavi-performance-insight-for-woocommerce' ) . '</strong> ' . wp_kses( implode( ' ', $parts ), array( 'span' => array( 'class' => true ) ) ) . ' <a href="' . esc_url( self::url( 'lgpi-stock' ) ) . '">' . esc_html__( 'See the list →', 'laghavi-performance-insight-for-woocommerce' ) . '</a></div>';
+	}
+
+	/**
+	 * Stock: live levels, low and out-of-stock alerts, days left at the current pace, links to edit each product,
+	 * and the option to hide sold-out products from the shop automatically.
+	 */
+	private static function page_stock() {
+		if ( ! LGPI_Plugin::has_woo() ) {
+			return;
+		}
+		list( $since, $until, $label ) = self::range();
+		$rows                          = LGPI_Stock::rows( $since, $until );
+		$c                             = LGPI_Stock::counts( $rows );
+		$set                           = LGPI_Stock::settings();
+		delete_transient( 'lgpi_stock_alerts' );
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Stock', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html( sprintf( /* translators: 1: time, 2: period */ __( 'Live from WooCommerce at %1$s. Sales pace = units sold in the last 30 days; visitors = %2$s.', 'laghavi-performance-insight-for-woocommerce' ), wp_date( get_option( 'time_format' ) ), strtolower( $label ) ) ) . ' <a href="' . esc_url( self::url( 'lgpi-stock' ) ) . '">' . esc_html__( 'Refresh', 'laghavi-performance-insight-for-woocommerce' ) . '</a></p></div></div>';
+		echo '<div class="lgpi-kpis">';
+		self::kpi( __( 'Tracked items', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $c['all'] ), __( 'products and variations with stock', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::kpi( __( 'Out of stock', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $c['out'] ), $c['visited'] ? sprintf( /* translators: %d: products */ __( '%d still getting visitors', 'laghavi-performance-insight-for-woocommerce' ), $c['visited'] ) : __( 'none visited in the period', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::kpi( __( 'Low stock', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $c['low'] ), sprintf( /* translators: %d: units */ __( 'at or under the low-stock level (store: %d)', 'laghavi-performance-insight-for-woocommerce' ), LGPI_Stock::store_low_amount() ) );
+		self::kpi( __( 'Runs out within a week', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $c['soon'] ), __( 'at the current sales pace', 'laghavi-performance-insight-for-woocommerce' ) );
+		self::kpi( __( 'Hidden automatically', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $c['auto'] ), $set['auto_hide'] ? __( 'shown again when back in stock', 'laghavi-performance-insight-for-woocommerce' ) : __( 'switched off', 'laghavi-performance-insight-for-woocommerce' ) );
+		echo '</div>';
+		$attn = array_values( array_filter( $rows, fn( $r ) => 'ok' !== $r['state'] ) );
+		self::stock_table( __( 'Needs attention', 'laghavi-performance-insight-for-woocommerce' ), $attn, __( 'Nothing is out of stock, low or about to run out. 🎉', 'laghavi-performance-insight-for-woocommerce' ), true );
+		$ok = array_values( array_filter( $rows, fn( $r ) => 'ok' === $r['state'] ) );
+		if ( $ok ) {
+			self::stock_table( __( 'In stock', 'laghavi-performance-insight-for-woocommerce' ), array_slice( $ok, 0, 300 ), '', false );
+		}
+		if ( current_user_can( self::CAP ) ) {
+			echo '<div class="lgpi-card"><h3>' . esc_html__( 'Automatic actions', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			wp_nonce_field( 'lgpi_stock_settings' );
+			echo '<input type="hidden" name="action" value="lgpi_stock_settings"><p><label><input type="checkbox" name="auto_hide" value="1" ' . checked( $set['auto_hide'], 1, false ) . '> <strong>' . esc_html__( 'Hide products from the shop and search while they are out of stock', 'laghavi-performance-insight-for-woocommerce' ) . '</strong></label><br><span class="lgpi-muted">' . esc_html__( 'As soon as a product sells out it is hidden; when it is back in stock it is shown again exactly as before. Products you hid yourself are never touched, and the product page itself keeps working for links and search engines.', 'laghavi-performance-insight-for-woocommerce' ) . '</span></p>';
+			echo '<p><label><input type="checkbox" name="stock_email" value="1" ' . checked( $set['daily_email'], 1, false ) . '> <strong>' . esc_html__( 'Email me a daily stock alert', 'laghavi-performance-insight-for-woocommerce' ) . '</strong></label> <input type="email" name="stock_email_to" class="regular-text" placeholder="' . esc_attr( get_option( 'admin_email' ) ) . '" value="' . esc_attr( $set['email_to'] ) . '"><br><span class="lgpi-muted">' . esc_html__( 'Once a day, only when something is out of stock, low or about to run out — with a link to edit each product.', 'laghavi-performance-insight-for-woocommerce' ) . '</span></p>';
+			echo '<p class="lgpi-muted">' . wp_kses( sprintf( /* translators: %s: link */ __( 'The low-stock level comes from %s, or from each product’s own “Low stock threshold”.', 'laghavi-performance-insight-for-woocommerce' ), '<a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=products&section=inventory' ) ) . '">' . esc_html__( 'WooCommerce → Settings → Products → Inventory', 'laghavi-performance-insight-for-woocommerce' ) . '</a>' ), self::LINK_HTML ) . '</p><p><button class="button button-primary">' . esc_html__( 'Save', 'laghavi-performance-insight-for-woocommerce' ) . '</button></p></form>';
+			$log = LGPI_Stock::recent();
+			if ( $log ) {
+				echo '<h4>' . esc_html__( 'Recent automatic changes', 'laghavi-performance-insight-for-woocommerce' ) . '</h4><ul class="lgpi-log">';
+				foreach ( array_slice( $log, 0, 10 ) as $l ) {
+					echo '<li><span class="lgpi-muted">' . esc_html( wp_date( 'j M, ' . get_option( 'time_format' ), (int) $l['t'] ) ) . '</span> · ' . esc_html( 'hidden' === $l['what'] ? __( 'Hidden (sold out):', 'laghavi-performance-insight-for-woocommerce' ) : __( 'Shown again (back in stock):', 'laghavi-performance-insight-for-woocommerce' ) ) . ' <a href="' . esc_url( (string) get_edit_post_link( (int) $l['id'], 'raw' ) ) . '">' . esc_html( get_the_title( (int) $l['id'] ) ) . '</a></li>';
+				}
+				echo '</ul>';
+			}
+			echo '</div>';
+		}
+	}
+
+	/**
+	 * One stock table.
+	 *
+	 * @param string $title Title.
+	 * @param array  $rows  Rows.
+	 * @param string $empty Text when empty.
+	 * @param bool   $csv   Show the CSV link.
+	 */
+	private static function stock_table( $title, $rows, $empty, $csv ) {
+		$names = array(
+			'out'       => __( 'Out of stock', 'laghavi-performance-insight-for-woocommerce' ),
+			'low'       => __( 'Low stock', 'laghavi-performance-insight-for-woocommerce' ),
+			'soon'      => __( 'Runs out soon', 'laghavi-performance-insight-for-woocommerce' ),
+			'backorder' => __( 'On backorder', 'laghavi-performance-insight-for-woocommerce' ),
+			'ok'        => __( 'In stock', 'laghavi-performance-insight-for-woocommerce' ),
+		);
+		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html( $title ) . ' <span class="lgpi-muted">' . esc_html( number_format_i18n( count( $rows ) ) ) . '</span></h3>' . ( $csv ? wp_kses( self::export_link( 'stock' ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) : '' ) . '</div>';
+		if ( ! $rows ) {
+			echo '<p class="lgpi-muted">' . esc_html( $empty ) . '</p></div>';
+			return;
+		}
+		echo '<div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>' . esc_html__( 'Product', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'SKU', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Status', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'In stock', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Sold (30 days)', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Days left', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'In the shop', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th></th></tr></thead><tbody>';
+		foreach ( $rows as $r ) {
+			$days = null === $r['days'] ? '–' : ( $r['days'] < 1 ? '<1' : number_format_i18n( floor( $r['days'] ) ) );
+			$shop = $r['hidden'] ? '<span class="lgpi-pill st-hid">' . esc_html( $r['auto'] ? __( 'Hidden automatically', 'laghavi-performance-insight-for-woocommerce' ) : __( 'Hidden', 'laghavi-performance-insight-for-woocommerce' ) ) . '</span>' : '<span class="lgpi-muted">' . esc_html__( 'Shown', 'laghavi-performance-insight-for-woocommerce' ) . '</span>';
+			echo '<tr><td><a href="' . esc_url( $r['edit'] ) . '"><strong>' . esc_html( $r['name'] ) . '</strong></a>' . ( $r['view'] ? ' <a class="lgpi-ext" href="' . esc_url( $r['view'] ) . '" target="_blank" rel="noopener" title="' . esc_attr__( 'View in the shop', 'laghavi-performance-insight-for-woocommerce' ) . '">↗</a>' : '' ) . '</td>';
+			echo '<td class="lgpi-muted">' . esc_html( '' !== $r['sku'] ? $r['sku'] : '–' ) . '</td><td><span class="lgpi-pill st-' . esc_attr( $r['state'] ) . '">' . esc_html( $names[ $r['state'] ] ) . '</span></td>';
+			echo '<td class="n" data-v="' . esc_attr( (string) ( $r['qty'] ?? -1 ) ) . '">' . esc_html( null === $r['qty'] ? '–' : number_format_i18n( $r['qty'] ) ) . '</td><td class="n">' . esc_html( number_format_i18n( $r['sold'] ) ) . '</td><td class="n" data-v="' . esc_attr( (string) ( $r['days'] ?? 99999 ) ) . '">' . esc_html( $days ) . '</td>';
+			echo '<td class="n">' . esc_html( number_format_i18n( $r['visitors'] ) ) . '</td><td>' . wp_kses( $shop, array( 'span' => array( 'class' => true ) ) ) . '</td><td><a class="button button-small" href="' . esc_url( $r['edit'] ) . '">' . esc_html__( 'Edit', 'laghavi-performance-insight-for-woocommerce' ) . '</a></td></tr>';
+		}
+		echo '</tbody></table></div></div>';
+	}
+
+	/**
+	 * Save the stock options (and apply the hide / show setting to the whole store straight away).
+	 */
+	public static function handle_stock_settings() {
+		check_admin_referer( 'lgpi_stock_settings' );
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'laghavi-performance-insight-for-woocommerce' ) );
+		}
+		$s                    = LGPI_Plugin::settings();
+		$was                  = (int) ( $s['stock_auto_hide'] ?? 0 );
+		$s['stock_auto_hide'] = empty( $_POST['auto_hide'] ) ? 0 : 1;
+		$s['stock_email']     = empty( $_POST['stock_email'] ) ? 0 : 1;
+		$to                   = isset( $_POST['stock_email_to'] ) ? sanitize_email( wp_unslash( $_POST['stock_email_to'] ) ) : '';
+		$s['stock_email_to']  = is_email( $to ) ? $to : '';
+		update_option( 'lgpi_settings', $s );
+		$msg = __( 'Saved.', 'laghavi-performance-insight-for-woocommerce' );
+		if ( $was !== $s['stock_auto_hide'] && LGPI_Plugin::has_woo() ) {
+			$n   = LGPI_Stock::sync_all( (bool) $s['stock_auto_hide'] );
+			$msg = $s['stock_auto_hide']
+				/* translators: %d: products */
+				? sprintf( _n( 'Saved. %d sold-out product is now hidden from the shop.', 'Saved. %d sold-out products are now hidden from the shop.', $n, 'laghavi-performance-insight-for-woocommerce' ), $n )
+				/* translators: %d: products */
+				: sprintf( _n( 'Saved. %d product is shown in the shop again.', 'Saved. %d products are shown in the shop again.', $n, 'laghavi-performance-insight-for-woocommerce' ), $n );
+		}
+		delete_transient( 'lgpi_stock_alerts' );
+		self::back( 'lgpi-stock', $msg );
+	}
+
+	/**
 	 * One page, post, product or category: visitors by day, where they came from, sales, and the SEO problems found.
 	 *
 	 * @param string $type Object type.
@@ -1022,6 +1238,9 @@ class LGPI_Admin {
 	 */
 	public static function action_links( $links ) {
 		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=lgpi' ) ) . '">' . esc_html__( 'Dashboard', 'laghavi-performance-insight-for-woocommerce' ) . '</a>' );
+		if ( ! self::connected() && ! has_action( 'lgpi_pro_screen' ) ) {
+			$links[] = '<a href="' . esc_url( admin_url( 'admin.php?page=lgpi-connect' ) ) . '" style="font-weight:600">' . esc_html__( 'Go Pro', 'laghavi-performance-insight-for-woocommerce' ) . '</a>';
+		}
 		return $links;
 	}
 
@@ -1474,6 +1693,52 @@ class LGPI_Admin {
 	}
 
 	/**
+	 * Review request: a dismissible notice for administrators, 3 days after install, shown only on the
+	 * WordPress Dashboard, the Plugins screen and this plugin's own screens. Closing it or "Maybe later" asks
+	 * again after 24 hours; "I already did" stops it for good. Never a pop-up that blocks the screen.
+	 */
+	public static function review_notice() {
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$ours   = in_array( self::current_page(), self::PAGES, true );
+		if ( ! $ours && ! ( $screen && in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) ) {
+			return;
+		}
+		$uid = get_current_user_id();
+		if ( get_user_meta( $uid, 'lgpi_review_done', true ) || (int) get_user_meta( $uid, 'lgpi_review_later', true ) > time() ) {
+			return;
+		}
+		$since = (int) get_option( 'lgpi_installed_at', 0 );
+		if ( ! $since || time() - $since < 3 * DAY_IN_SECONDS ) {
+			return;
+		}
+		$rate  = 'https://wordpress.org/support/plugin/laghavi-performance-insight-for-woocommerce/reviews/#new-post';
+		$later = wp_nonce_url( admin_url( 'admin-post.php?action=lgpi_review&do=later' ), 'lgpi_review' );
+		$done  = wp_nonce_url( admin_url( 'admin-post.php?action=lgpi_review&do=done' ), 'lgpi_review' );
+		echo '<div class="notice notice-info lgpi-review-notice" style="border-left-color:#f0b429;display:flex;align-items:center;gap:14px;padding:12px 14px"><span style="font-size:28px;line-height:1;color:#f0b429;letter-spacing:1px">★★★★★</span><div style="flex:1"><p style="margin:0 0 6px"><strong>' . esc_html__( 'Enjoying Performance Insight?', 'laghavi-performance-insight-for-woocommerce' ) . '</strong> ' . esc_html__( 'A quick review on WordPress.org helps other store owners find it — and keeps this plugin free.', 'laghavi-performance-insight-for-woocommerce' ) . '</p><p style="margin:0"><a class="button button-primary" href="' . esc_url( $rate ) . '" target="_blank" rel="noopener" onclick="this.closest(\'.lgpi-review-notice\').querySelector(\'.lgpi-rv-done\').click()">' . esc_html__( '★ Rate it on WordPress.org', 'laghavi-performance-insight-for-woocommerce' ) . '</a> <a class="button" href="' . esc_url( $later ) . '">' . esc_html__( 'Maybe later', 'laghavi-performance-insight-for-woocommerce' ) . '</a> <a class="lgpi-rv-done" href="' . esc_url( $done ) . '" style="margin-left:8px">' . esc_html__( 'I already did', 'laghavi-performance-insight-for-woocommerce' ) . '</a></p></div><a href="' . esc_url( $later ) . '" class="lgpi-rv-x" title="' . esc_attr__( 'Close — remind me tomorrow', 'laghavi-performance-insight-for-woocommerce' ) . '" style="align-self:flex-start;text-decoration:none;color:#787c82;font-size:20px;line-height:1">×</a></div>';
+	}
+
+	/**
+	 * Review notice buttons: later (ask again in 14 days) or done (never again).
+	 */
+	public static function handle_review() {
+		check_admin_referer( 'lgpi_review' );
+		if ( current_user_can( self::CAP ) ) {
+			$do = isset( $_GET['do'] ) ? sanitize_key( wp_unslash( $_GET['do'] ) ) : '';
+			if ( 'later' === $do ) {
+				update_user_meta( get_current_user_id(), 'lgpi_review_later', time() + DAY_IN_SECONDS );
+			} else {
+				update_user_meta( get_current_user_id(), 'lgpi_review_done', 1 );
+			}
+		}
+		$back = wp_get_referer();
+		wp_safe_redirect( $back ? $back : admin_url( 'admin.php?page=lgpi' ) );
+		exit;
+	}
+
+	/**
 	 * KPI tile.
 	 *
 	 * @param string $label Label.
@@ -1553,6 +1818,11 @@ class LGPI_Admin {
 			$rows[] = array( 'id', 'product', 'visitors', 'orders', 'units', 'sales', 'conversion_pct' );
 			foreach ( LGPI_Store::product_rows( $from, $to ) as $r ) {
 				$rows[] = array( $r['id'], $r['name'], $r['visitors'], $r['orders'], $r['units'], round( (float) $r['revenue'], 2 ), null === $r['conversion'] ? '' : $r['conversion'] );
+			}
+		} elseif ( 'stock' === $report && LGPI_Plugin::has_woo() ) {
+			$rows[] = array( 'id', 'product', 'sku', 'status', 'in_stock', 'low_stock_level', 'sold_30_days', 'days_left', 'visitors', 'hidden_in_shop', 'edit_url' );
+			foreach ( LGPI_Stock::rows( $from, $to ) as $r ) {
+				$rows[] = array( $r['id'], $r['name'], $r['sku'], $r['state'], null === $r['qty'] ? '' : $r['qty'], $r['low'], $r['sold'], null === $r['days'] ? '' : round( $r['days'], 1 ), $r['visitors'], $r['hidden'] ? 'yes' : 'no', $r['edit'] );
 			}
 		} elseif ( 'channels' === $report ) {
 			$t      = self::site_totals( $from, $to );
