@@ -225,3 +225,25 @@
 .lgpi-pill.st-out{background:#fde8e8;color:#b32d2e}.lgpi-pill.st-low{background:#fcf0dc;color:#9a5b00}.lgpi-pill.st-soon{background:#fff6d6;color:#7a5d00}.lgpi-pill.st-backorder{background:#e8f0fe;color:#1d4ed8}.lgpi-pill.st-ok{background:#e3f6ea;color:#1a7f45}.lgpi-pill.st-hid{background:#ecebf5;color:#4b4a7a}
 .lgpi-stockstrip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lgpi-stockstrip .dashicons{color:#9a5b00}
 .lgpi-ext{text-decoration:none;color:var(--lgpi-muted)}.lgpi-log{margin:6px 0 0 0}.lgpi-log li{margin:0 0 4px}
+/* Customer journeys */
+.lgpi-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
+.lgpi-step{display:inline-flex;flex-direction:column;gap:1px;background:#f6f7f9;border:1px solid #e3e6ea;border-radius:8px;padding:5px 9px;text-decoration:none;color:#1d2327;max-width:220px;line-height:1.3}
+.lgpi-step b{font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgpi-step i{font-style:normal;font-size:11px;color:#646970}
+.lgpi-step.p{background:#eef4fb;border-color:#c5d9ee}
+.lgpi-step.c{background:#f3f0fa;border-color:#ddd3f1}
+a.lgpi-step:hover{border-color:#2271b1}
+.lgpi-arrow{color:#a7aaad;font-size:12px}
+.lgpi-pill.jo-order{background:#e6f4ea;color:#1e7e34}
+.lgpi-pill.jo-abandoned{background:#fdecec;color:#b32d2e}
+.lgpi-pill.jo-open{background:#fff5e0;color:#8a5a00}
+.lgpi-pill.jo-account{background:#eef4fb;color:#2271b1}
+.lgpi-journey{border-top:1px solid var(--lgpi-line);padding:12px 0}
+.lgpi-jhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.lgpi-jmeta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;color:var(--lgpi-muted);font-size:12px}
+.lgpi-jcart{margin:4px 0 0;font-size:12px}
+.lgpi-chips{display:flex;flex-wrap:wrap;gap:6px}
+.lgpi-chips a{padding:4px 10px;border-radius:20px;background:var(--lgpi-soft);text-decoration:none;color:#3c434a;font-size:12px}
+.lgpi-chips a.on{background:var(--lgpi-blue);color:#fff}
+@media (max-width:782px){.lgpi-jmeta{margin-left:0;width:100%}}
+.lgpi-jcart .dashicons{font-size:16px;width:16px;height:16px;vertical-align:-3px}

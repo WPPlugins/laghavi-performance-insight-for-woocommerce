@@ -38,6 +38,10 @@ final class LGPI_Plugin {
 		add_action( 'plugins_loaded', array( $this, 'maybe_upgrade' ) );
 		LGPI_Tracker::init();
 		LGPI_Stock::init();
+		LGPI_Journey::init();
+		LGPI_Report::init();
+		LGPI_Woo::init();
+		LGPI_Bots::init();
 		add_filter( 'user_has_cap', array( 'LGPI_Admin', 'grant_view' ), 10, 4 );
 		if ( is_admin() ) {
 			LGPI_Admin::init();
@@ -101,6 +105,10 @@ final class LGPI_Plugin {
 				'abandon_after' => 60,
 				'exclude_ips'   => array(),
 				'view_roles'    => array(),
+				'journey_days'  => 90,
+				'weekly_email'  => 1,
+				'weekly_to'     => '',
+				'admin_bar'     => 1,
 			)
 		);
 	}

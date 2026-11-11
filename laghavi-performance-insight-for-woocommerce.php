@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Performance Insight – Cookieless Analytics & SEO for WooCommerce
  * Plugin URI:        https://laghavi.site/performance-insight/
- * Description:       Privacy-friendly WooCommerce analytics inside your WooCommerce menu: visitors, real time, traffic sources (including ChatGPT and other AI assistants), the store funnel, best-selling products, coupons and an SEO score for every page. No cookies, no Google Analytics needed.
- * Version:           1.3.0
+ * Description:       Privacy-friendly WooCommerce analytics inside your WooCommerce menu: customer journeys (where each buyer came from and what they viewed), visitors, real time, traffic sources (including ChatGPT and other AI assistants), the store funnel, best-selling products, coupons and an SEO score for every page. No cookies, no Google Analytics needed.
+ * Version:           1.4.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LGPI_VERSION', '1.3.0' );
+define( 'LGPI_VERSION', '1.4.0' );
 define( 'LGPI_FILE', __FILE__ );
 define( 'LGPI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LGPI_URL', plugin_dir_url( __FILE__ ) );
@@ -31,6 +31,10 @@ require_once LGPI_DIR . 'includes/class-lgpi-tracker.php';
 require_once LGPI_DIR . 'includes/class-lgpi-store.php';
 require_once LGPI_DIR . 'includes/class-lgpi-seo.php';
 require_once LGPI_DIR . 'includes/class-lgpi-stock.php';
+require_once LGPI_DIR . 'includes/class-lgpi-journey.php';
+require_once LGPI_DIR . 'includes/class-lgpi-report.php';
+require_once LGPI_DIR . 'includes/class-lgpi-woo.php';
+require_once LGPI_DIR . 'includes/class-lgpi-bots.php';
 require_once LGPI_DIR . 'includes/class-lgpi-admin.php';
 require_once LGPI_DIR . 'includes/class-lgpi-plugin.php';
 

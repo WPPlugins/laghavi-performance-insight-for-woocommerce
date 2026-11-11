@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class LGPI_DB {
 
-	const VERSION = '1.2.0';
+	const VERSION = '1.4.0';
 
 	/** Traffic source columns. */
 	const SOURCES = array( 'direct', 'search', 'social', 'paid', 'email', 'referral', 'ai' );
@@ -39,6 +39,9 @@ class LGPI_DB {
 		'exit'     => 'Exit page',
 		'search'   => 'Site search',
 		'notfound' => 'Page not found',
+		'aibot'    => 'AI crawler',
+		'aibotpg'  => 'Page read by AI crawlers',
+		'srchbot'  => 'Search engine crawler',
 	);
 
 	/** Device columns. */
@@ -129,6 +132,33 @@ class LGPI_DB {
   pages int unsigned NOT NULL DEFAULT 0,
   seconds int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (day)
+) {$c};"
+		);
+		$journeys = self::table( 'journeys' );
+		dbDelta(
+			"CREATE TABLE {$journeys} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  ts_start int unsigned NOT NULL,
+  ts_end int unsigned NOT NULL,
+  outcome varchar(10) NOT NULL,
+  v char(16) NOT NULL DEFAULT '',
+  order_id bigint(20) unsigned DEFAULT NULL,
+  value decimal(14,2) NOT NULL DEFAULT 0,
+  currency char(3) NOT NULL DEFAULT '',
+  src varchar(10) NOT NULL DEFAULT '',
+  ref varchar(100) NOT NULL DEFAULT '',
+  utm varchar(120) NOT NULL DEFAULT '',
+  dev varchar(8) NOT NULL DEFAULT '',
+  cc char(2) NOT NULL DEFAULT '',
+  pages_n smallint unsigned NOT NULL DEFAULT 0,
+  seconds int unsigned NOT NULL DEFAULT 0,
+  path text NOT NULL,
+  cart text NOT NULL,
+  acct tinyint(1) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  KEY ts_end (ts_end),
+  KEY v (v),
+  KEY order_id (order_id)
 ) {$c};"
 		);
 		update_option( 'lgpi_db_version', self::VERSION );

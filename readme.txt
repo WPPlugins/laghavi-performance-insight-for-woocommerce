@@ -1,14 +1,14 @@
 === Performance Insight – Cookieless Analytics & SEO for WooCommerce ===
 Contributors: nayan4321
-Tags: woocommerce analytics, analytics, inventory, sales report, conversion
+Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conversion
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Cookieless WooCommerce analytics: visitors, sales funnel, top products, low-stock alerts, coupons, ChatGPT traffic and SEO scores. No cookies.
+Cookieless WooCommerce analytics with customer journeys: where each buyer came from, every product they viewed and for how long. No cookies.
 
 == Description ==
 
@@ -19,11 +19,25 @@ Performance Insight lives right inside your **WooCommerce** menu, next to Orders
 = Answers in one screen =
 
 * How many people visited today, and how many of them bought?
+* **Where did this customer come from, which products did they look at, and for how long — before they bought, left their cart or signed up?**
 * Which products get views but no sales?
 * Where do your buyers come from — Google, Instagram, ads, email or **ChatGPT**?
 * Which coupons bring sales, and which ones nobody uses?
 * What is out of stock or running low — and is a sold-out product still getting visitors?
 * Which pages and products have SEO problems, and what exactly to fix?
+
+= Customer journeys — new in 1.4 =
+
+For every visit that ends in an **order**, an **abandoned cart** or a **new customer account**, Performance Insight shows the whole path:
+
+* **Where the customer came from** — Google or Bing (organic), paid ads (Instagram, Facebook, TikTok, Google Ads, with the UTM campaign), social media, email, **ChatGPT and other AI assistants**, or direct.
+* **Every page and product they looked at, in order, with the time spent on each** — e.g. Home 12s → Linen Kaftan 1m 35s → Silk Scarf 48s → order.
+* **The outcome** — ordered (with the order number and value), abandoned cart (with the products left behind) or account created.
+* **Per source**: orders, abandoned carts, cart-to-order rate, pages and time before buying.
+* **Products looked at before buying vs before leaving** — find the products people study for minutes and then abandon.
+* **On every order screen**: a "Customer journey" box showing where that customer came from and what they viewed before ordering.
+
+Journeys are anonymous: no name, email or IP address is stored, and an order is linked only by its order number.
 
 = WooCommerce analytics, free =
 
@@ -33,6 +47,10 @@ Performance Insight lives right inside your **WooCommerce** menu, next to Orders
 * **Best-selling products** — the top 100 products with visitors, orders, units, sales and conversion (physical, digital and subscription products).
 * **Traffic sources** — search engines, social networks, **AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude…)**, other websites and UTM campaigns, with orders and sales per channel from WooCommerce order attribution.
 * **Stock tracking** — live stock for every product and variation, **low-stock and out-of-stock alerts**, days of stock left at the current sales pace, sold-out products that still get visitors, and a direct **Edit** link for each one. Optional: **hide sold-out products from the shop automatically** and show them again when they are back in stock, plus a daily stock alert email.
+* **Inside WooCommerce's own screens** — Visitors and Conversion columns in the Products list, a 30-day box (visitors, add to cart, orders, sales, sources) on every product's edit page, and the customer journey on every order.
+* **Weekly store report email** — every Monday: visitors, orders, sales and conversion vs the week before, the best source, top products, abandoned carts and low stock.
+* **Today in the admin toolbar** and a **WordPress Dashboard widget** — visitors and orders today, who is on the site now, and the latest customer journeys.
+* **AI crawlers & search bots** — which AI companies (OpenAI GPTBot and ChatGPT, Anthropic ClaudeBot, PerplexityBot, Meta AI, Amazon and more) and search engines read your store, and which pages they read most.
 * **Coupons report** — sales and discount per code, new vs returning customers, average order with vs without a coupon, and coupons nobody used.
 * **Visitors** — countries, devices, browsers, operating systems, screen sizes and languages.
 * **Pages & posts** — most visited pages, entry and exit pages, site search terms and **404 pages not found**.
@@ -74,7 +92,7 @@ This free plugin is complete on its own and never sends data. Only the Pro add-o
 
 = Where do I find the reports? =
 
-In **WooCommerce → Performance Insight**. All screens (Visitors, Sources, Pages & posts, Products, Coupons, Stock, SEO scores, Settings) are in the tab bar at the top of the page.
+In **WooCommerce → Performance Insight**. All screens (Visitors, Sources, Pages & posts, Journeys, Products, Coupons, Stock, SEO scores, Settings) are in the tab bar at the top of the page.
 
 = Is this a Google Analytics alternative for WooCommerce? =
 
@@ -83,6 +101,18 @@ For most store owners, yes: visitors, sources, the sales funnel, products, coupo
 = Do I need WooCommerce? =
 
 Yes. Orders, sales, products, the funnel and coupons come from WooCommerce, so WordPress asks for WooCommerce to be active first.
+
+= What is a customer journey? =
+
+The path one visitor took on your store in one visit: where they came from (search, ads, social, email, AI assistant or direct), each page and product they opened with the time spent on it, and how it ended — an order, an abandoned cart or a new account. Find them in **WooCommerce → Performance Insight → Journeys**, and on each order's edit screen.
+
+= Are customer journeys GDPR friendly? =
+
+They are stored without cookies, names, email addresses or IP addresses. A journey is linked to an order only by the order number, which is already in your store. Journeys are kept for 90 days by default (Settings) and removed with the plugin.
+
+= Can I see which AI bots read my site? =
+
+Yes. The Sources screen lists AI crawlers (GPTBot, ChatGPT, ClaudeBot, PerplexityBot, Meta AI, Amazonbot and others) and search engine crawlers, and the pages AI crawlers read most. Bots are never counted as visitors. Pages served from a full-page cache may not be counted.
 
 = Can I see traffic from ChatGPT and other AI assistants? =
 
@@ -124,9 +154,22 @@ By default all its tables and settings are removed. You can switch that off in *
 4. SEO scores for every page, post and product, weakest first.
 5. Visitors — countries, devices, browsers, operating systems, screens and languages.
 6. Traffic sources — search engines, social networks, AI assistants like ChatGPT, websites and campaigns.
-7. Stock — out-of-stock and low-stock alerts, days of stock left, visitors to sold-out products and automatic hiding of sold-out products.
+7. Customer journeys — orders, abandoned carts and new accounts by source, and the products looked at before buying vs before leaving.
+8. Each journey: where the customer came from, every page and product viewed with the time on each, and the outcome.
+9. The customer journey on a WooCommerce order.
+10. Stock — out-of-stock and low-stock alerts, days of stock left, visitors to sold-out products and automatic hiding of sold-out products.
 
 == Changelog ==
+
+= 1.4.0 =
+* New **Customer journeys** screen: for every order, abandoned cart and new account — where the customer came from (organic search, paid ads with UTM campaign, social, email, AI assistants, direct), every page and product viewed in order with the time on each, and the outcome. By source: orders, abandoned carts, cart-to-order rate, pages and time before buying. Products looked at before buying vs before leaving. Filters and CSV export.
+* New "Customer journey" box on every WooCommerce order.
+* New Visitors and Conversion columns in WooCommerce → Products, and a 30-day box on each product's edit page.
+* New weekly store report email (Mondays; can be switched off in Settings, with a "Send one now" button).
+* New: today's visitors and orders in the admin toolbar, and a Performance Insight widget on the WordPress Dashboard.
+* New: AI crawler and search engine bot report on the Sources screen (which bots read the site and which pages AI crawlers read most).
+* Fix: visits to the WooCommerce Shop page are now counted.
+* Settings: how long to keep journeys, when a cart counts as abandoned, the weekly email and the toolbar.
 
 = 1.3.0 =
 * The reports now live inside the **WooCommerce** menu (WooCommerce → Performance Insight), next to Orders and Products. All screens are in the tab bar at the top; old links keep working.
@@ -166,6 +209,9 @@ By default all its tables and settings are removed. You can switch that off in *
 * First release.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Customer journeys: see where each buyer came from and which products they viewed (and for how long) before ordering or abandoning the cart. Plus a weekly email, Products-list columns and an AI crawler report.
 
 = 1.3.0 =
 Performance Insight moves into the WooCommerce menu (WooCommerce → Performance Insight) and adds a Stock screen with low-stock alerts.

@@ -222,7 +222,11 @@ class LGPI_Tracker {
 		}
 		if ( $id && ! in_array( $type, array( 'home', 'search', 'archive' ), true ) ) {
 			// Only count real, published objects (stops junk rows).
-			$ok = taxonomy_exists( $type ) ? (bool) get_term( $id, $type ) : ( 'publish' === get_post_status( $id ) && get_post_type( $id ) === $type );
+			if ( 'shop' === $type ) {
+				$ok = function_exists( 'wc_get_page_id' ) && (int) wc_get_page_id( 'shop' ) === $id;
+			} else {
+				$ok = taxonomy_exists( $type ) ? (bool) get_term( $id, $type ) : ( 'publish' === get_post_status( $id ) && get_post_type( $id ) === $type );
+			}
 			if ( ! $ok ) {
 				return new WP_REST_Response( null, 204 );
 			}
@@ -314,6 +318,16 @@ class LGPI_Tracker {
 		);
 
 		return new WP_REST_Response( null, 204 );
+	}
+
+	/**
+	 * The anonymous key of the current visitor's page views today (same value the counter stores).
+	 *
+	 * @return string 16 characters.
+	 */
+	public static function visitor_key() {
+		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+		return substr( md5( self::fingerprint( $ua ) . '|v' ), 0, 16 );
 	}
 
 	/**
