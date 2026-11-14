@@ -42,6 +42,7 @@ final class LGPI_Plugin {
 		LGPI_Report::init();
 		LGPI_Woo::init();
 		LGPI_Bots::init();
+		LGPI_Recommend::init();
 		add_filter( 'user_has_cap', array( 'LGPI_Admin', 'grant_view' ), 10, 4 );
 		if ( is_admin() ) {
 			LGPI_Admin::init();

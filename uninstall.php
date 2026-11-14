@@ -23,5 +23,7 @@ foreach ( array( 'lgpi_settings', 'lgpi_db_version', 'lgpi_installed_at', 'lgpi_
 $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like( '_transient_lgpi_' ) . '%', $wpdb->esc_like( '_transient_timeout_lgpi_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 delete_metadata( 'user', 0, 'lgpi_review_done', '', true );
 delete_metadata( 'user', 0, 'lgpi_review_later', '', true );
+delete_metadata( 'user', 0, 'lgpi_rec_hidden', '', true );
+delete_transient( 'lgpi_rec_signals' );
 delete_metadata( 'post', 0, '_lgpi_auto_hidden', '', true );
 wp_clear_scheduled_hook( 'lgpi_daily' );

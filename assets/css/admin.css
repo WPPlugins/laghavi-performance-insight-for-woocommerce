@@ -247,3 +247,19 @@ a.lgpi-step:hover{border-color:#2271b1}
 .lgpi-chips a.on{background:var(--lgpi-blue);color:#fff}
 @media (max-width:782px){.lgpi-jmeta{margin-left:0;width:100%}}
 .lgpi-jcart .dashicons{font-size:16px;width:16px;height:16px;vertical-align:-3px}
+/* Rinnovo, Vacanam, Sarala */
+.lgpi-subtabs{margin:0 0 14px}
+.lgpi-group{margin:18px 0 6px;font-size:13px;color:#50575e;text-transform:uppercase;letter-spacing:.04em}
+.lgpi-sechead{margin:26px 0 4px;font-size:16px}
+.lgpi-act{margin:0 0 8px}
+.lgpi-act.bad{background:#fcf0f1;border-left-color:#d63638}
+.lgpi-act.warn{background:#fcf9e8;border-left-color:#dba617}
+.lgpi-act .dashicons{vertical-align:-4px}
+.lgpi-rec{display:flex;gap:14px;align-items:flex-start;border-left:4px solid #2271b1}
+.lgpi-rec>.dashicons{font-size:28px;width:28px;height:28px;color:#2271b1;margin-top:2px}
+.lgpi-rec h3{margin:0 0 6px}
+.lgpi-rec p{margin:0 0 10px;max-width:760px}
+.lgpi-rec-tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:500;background:#f0f6fc;color:#2271b1;border-radius:10px;padding:1px 8px;vertical-align:2px}
+.lgpi-rec-dismiss{margin-left:6px;color:#646970;font-size:12px}
+.lgpi-rec-list{margin:0 0 10px 16px;list-style:disc}
+.lgpi-rec-plugin{border-top:1px solid var(--lgpi-line);padding-top:10px;margin-top:10px}

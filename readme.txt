@@ -4,7 +4,7 @@ Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conver
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,7 +39,19 @@ For every visit that ends in an **order**, an **abandoned cart** or a **new cust
 
 Journeys are anonymous: no name, email or IP address is stored, and an order is linked only by its order number.
 
+= Subscriptions, licenses, languages and logins — new in 1.5 =
+
+When these plugins are active, Performance Insight adds their numbers to its own screens, read-only:
+
+* **Rinnovo Subscriptions & Licenses** (and Pro): active, new and cancelled subscriptions, MRR, ARR, churn, net revenue retention, successful, failed and recovered renewals, trials and trial-to-paid conversion, revenue per currency, refunds and credit notes, licenses and activations, and "Ask for price" enquiries.
+* **Rinnovo extensions**, each in its own tab when installed: subscription boxes (shipped, skips, swaps, prepaid and gift plans, expected quantities), membership content (members, courses, download credits), media archives (plays, watch time, quotas, devices), service contracts (contract MRR, quota used vs included, requests), session membership (bookings, attendance, no-shows, class utilisation, credits, waitlists) and bundles (components, held renewals, plan switches).
+* **Vacanam Language Switcher**: views, orders, revenue and conversion per language, language changes and country redirects.
+* **Sarala Login Page**: sign-ins and sign-ups per provider, failed logins and lockouts.
+
+To-do cards point out what needs attention: failed renewals to follow up, trials ending this week, contracts close to their quota, classes under 40% full, box items that may run out before the next shipping day, and languages with traffic but low conversion. Visible to shop managers and administrators only.
+
 = WooCommerce analytics, free =
+
 
 * **Dashboard** — visitors, page views, visits, bounce rate, time per visit, orders, sales and **conversion rate**, compared with the period before.
 * **Real-time visitors** — who is on your store in the last 30 minutes and what they are looking at.
@@ -102,6 +114,14 @@ For most store owners, yes: visitors, sources, the sales funnel, products, coupo
 
 Yes. Orders, sales, products, the funnel and coupons come from WooCommerce, so WordPress asks for WooCommerce to be active first.
 
+= Does it work with Rinnovo, Vacanam and Sarala? =
+
+Yes. When one of them is active, its tab appears automatically (Rinnovo, Languages or Logins). Each Rinnovo extension gets its own sub-tab only when it is installed. The data is read-only and cached for 15 minutes; nothing in those plugins is changed. All of it is free — nothing is limited by the Pro add-on.
+
+= Does Performance Insight recommend other plugins? =
+
+Yes, our own free plugins, on Performance Insight's own screens only (never on other admin pages, no pop-ups). The Dashboard and Settings show a small "More free plugins from Laghavi Digital" card with Rinnovo Subscriptions & Licenses and Sarala Login Page. Some screens also suggest one when your data points to it — for example when customers re-buy the same product (subscriptions) or carts are abandoned (one-click sign-in at checkout). Plugins you already have are never suggested, and every card has a "Not now" link that hides it.
+
 = What is a customer journey? =
 
 The path one visitor took on your store in one visit: where they came from (search, ads, social, email, AI assistant or direct), each page and product they opened with the time spent on it, and how it ended — an order, an abandoned cart or a new account. Find them in **WooCommerce → Performance Insight → Journeys**, and on each order's edit screen.
@@ -158,8 +178,15 @@ By default all its tables and settings are removed. You can switch that off in *
 8. Each journey: where the customer came from, every page and product viewed with the time on each, and the outcome.
 9. The customer journey on a WooCommerce order.
 10. Stock — out-of-stock and low-stock alerts, days of stock left, visitors to sold-out products and automatic hiding of sold-out products.
+11. Rinnovo — subscriptions, MRR, churn, renewals, trials and to-do cards (when Rinnovo Subscriptions & Licenses is active).
 
 == Changelog ==
+
+= 1.5.0 =
+* New Rinnovo tab (when Rinnovo Subscriptions & Licenses is active) with a sub-tab per installed Rinnovo extension: subscriptions, revenue (MRR, ARR, churn, net revenue retention), renewals, trials, currencies, refunds, licenses, "Ask for price", subscription boxes, membership content, media archives, service contracts, session membership and bundles.
+* New Languages tab (Vacanam Language Switcher) and Logins tab (Sarala Login Page).
+* New to-do cards: failed renewals, trials ending this week, contracts near their quota, classes under 40% full, box items that may run out, languages with low conversion. A summary appears on the Dashboard.
+* New: "More free plugins from Laghavi Digital" (Rinnovo Subscriptions & Licenses, Sarala Login Page) and data-based suggestions, on Performance Insight screens only, each with "Not now".
 
 = 1.4.0 =
 * New **Customer journeys** screen: for every order, abandoned cart and new account — where the customer came from (organic search, paid ads with UTM campaign, social, email, AI assistants, direct), every page and product viewed in order with the time on each, and the outcome. By source: orders, abandoned carts, cart-to-order rate, pages and time before buying. Products looked at before buying vs before leaving. Filters and CSV export.
@@ -209,6 +236,9 @@ By default all its tables and settings are removed. You can switch that off in *
 * First release.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds Rinnovo subscriptions and licenses, Vacanam languages and Sarala logins to your insights when those plugins are active.
 
 = 1.4.0 =
 Customer journeys: see where each buyer came from and which products they viewed (and for how long) before ordering or abandoning the cart. Plus a weekly email, Products-list columns and an AI crawler report.
