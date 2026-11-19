@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class LGPI_DB {
 
-	const VERSION = '1.4.0';
+	const VERSION = '1.6.0';
 
 	/** Traffic source columns. */
 	const SOURCES = array( 'direct', 'search', 'social', 'paid', 'email', 'referral', 'ai' );
@@ -155,6 +155,7 @@ class LGPI_DB {
   path text NOT NULL,
   cart text NOT NULL,
   acct tinyint(1) unsigned NOT NULL DEFAULT 0,
+  imp tinyint(1) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
   KEY ts_end (ts_end),
   KEY v (v),

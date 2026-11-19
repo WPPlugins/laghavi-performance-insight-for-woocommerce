@@ -4,7 +4,7 @@ Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conver
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,7 +77,7 @@ To-do cards point out what needs attention: failed renewals to follow up, trials
 * Country comes from the browser's time zone — no IP lookup, no outside service.
 * Raw page views are kept for 4 days only; after that only daily totals remain.
 * Your own staff (administrators, shop managers — you choose) are not counted, bots are filtered and "Do Not Track" is respected.
-* **Everything stays in your own WordPress database. This plugin sends no data anywhere.**
+* **Everything stays in your own WordPress database.** The only thing that can ever leave your site is the optional feedback form when you deactivate the plugin — and only if you press “Submit & Deactivate”.
 
 = Light and fast =
 
@@ -92,7 +92,7 @@ Laghavi Ads Hub is a separate paid service by Laghavi Digital. With a plan you r
 * Abandoned carts, customer value and segments.
 * AI review of each product page and an AI action plan.
 
-This free plugin is complete on its own and never sends data. Only the Pro add-on, installed separately, connects to Laghavi Ads Hub. Learn more at https://laghavi.site/performance-insight/
+This free plugin is complete on its own and sends no store data. Only the Pro add-on, installed separately, connects to Laghavi Ads Hub. Learn more at https://laghavi.site/performance-insight/
 
 == Installation ==
 
@@ -148,7 +148,7 @@ The plugin sets no cookies and stores no IP addresses. Check your local law and 
 
 = Is my data sent anywhere? =
 
-No. Everything stays in your WordPress database. Only the separate Performance Insight Pro add-on (part of a paid Laghavi Ads Hub plan) sends data, and only after you connect it.
+No. Everything stays in your WordPress database. The optional deactivation feedback form sends only what you choose to type (see External services). Only the separate Performance Insight Pro add-on (part of a paid Laghavi Ads Hub plan) sends data, and only after you connect it.
 
 = Will numbers match Google Analytics? =
 
@@ -166,6 +166,10 @@ Yes — WooCommerce High-Performance Order Storage, Elementor pages and Yoast SE
 
 By default all its tables and settings are removed. You can switch that off in **Settings**.
 
+= Why are some numbers empty right after I install it? =
+
+Visits, page views and time on page can only be counted from the moment the plugin is switched on. Everything WooCommerce already knows is brought in straight away: on activation the plugin reads your past orders and unfinished checkouts (with WooCommerce's order attribution — source, landing page, pages seen, device) and shows them under Journeys and Sources, marked "from WooCommerce's order record". Sales, products, coupons, stock and SEO already use your full store history.
+
 == Screenshots ==
 
 1. Dashboard — visitors, visits, bounce rate, sales and conversion rate vs the period before, real-time visitors and sources.
@@ -180,7 +184,22 @@ By default all its tables and settings are removed. You can switch that off in *
 10. Stock — out-of-stock and low-stock alerts, days of stock left, visitors to sold-out products and automatic hiding of sold-out products.
 11. Rinnovo — subscriptions, MRR, churn, renewals, trials and to-do cards (when Rinnovo Subscriptions & Licenses is active).
 
+== External services ==
+
+This plugin contacts one outside service, and only when you choose to:
+
+* **Deactivation feedback (optional).** When you click "Deactivate" on the Plugins screen, a short form asks why. If you press "Submit & Deactivate", the plugin sends the reason you picked, the text you typed, your email and site address only if you entered or ticked them, and the plugin, WordPress, WooCommerce and PHP versions to Laghavi Digital at https://sh.laghavi.site/feedback, so we can fix what went wrong and reply if you asked. "Skip & Deactivate" sends nothing. [Privacy policy](https://laghavi.site/privacy-policy/)
+
+The review request link opens WordPress.org in your browser; the plugin itself sends nothing.
+
 == Changelog ==
+
+= 1.6.0 =
+* New: on activation, past orders and unfinished checkouts are brought in from WooCommerce's own records (order attribution: source, landing page, pages seen, device and session start), so Journeys and Sources show your store's history straight away instead of zeros. They are marked "from WooCommerce's order record". Runs in the background in batches of 200.
+* New: screens explain which numbers start counting at install and which already show your full history.
+* New: a short review request 3 days after install. "Maybe later" asks again after 7 days; "I already did" or "Don't ask again" hides it for good.
+* New: optional feedback form when the plugin is deactivated. Nothing is sent unless you press "Submit & Deactivate".
+* Tested with WordPress 7.1.5 and WooCommerce 11.3.
 
 = 1.5.0 =
 * New Rinnovo tab (when Rinnovo Subscriptions & Licenses is active) with a sub-tab per installed Rinnovo extension: subscriptions, revenue (MRR, ARR, churn, net revenue retention), renewals, trials, currencies, refunds, licenses, "Ask for price", subscription boxes, membership content, media archives, service contracts, session membership and bundles.
@@ -236,6 +255,9 @@ By default all its tables and settings are removed. You can switch that off in *
 * First release.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Shows your past orders and unfinished checkouts right after install, instead of empty screens.
 
 = 1.5.0 =
 Adds Rinnovo subscriptions and licenses, Vacanam languages and Sarala logins to your insights when those plugins are active.

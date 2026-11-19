@@ -47,8 +47,6 @@ class LGPI_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 60 );
 		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ) );
 		add_action( 'admin_head', array( __CLASS__, 'hide_screens' ) );
-		add_action( 'admin_post_lgpi_review', array( __CLASS__, 'handle_review' ) );
-		add_action( 'admin_notices', array( __CLASS__, 'review_notice' ) );
 		add_action( 'admin_post_lgpi_stock_settings', array( __CLASS__, 'handle_stock_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_post_lgpi_settings', array( __CLASS__, 'handle_settings' ) );
@@ -457,9 +455,7 @@ class LGPI_Admin {
 		$tot  = $woo ? LGPI_Store::totals( $since, $until ) : $none;
 		$ptot = $woo ? LGPI_Store::totals( $psince, $puntil ) : $none;
 		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . '</h2><p>' . esc_html__( 'Your site and store at a glance. Numbers count each visitor once a day, without cookies.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
-		if ( ! $cur['views'] && ! $prev['views'] ) {
-			echo '<div class="lgpi-note">' . esc_html__( 'Counting has started. Numbers appear here after the first visits (staff who are logged in are not counted).', 'laghavi-performance-insight-for-woocommerce' ) . '</div>';
-		}
+		self::history_note( $since );
 		echo '<div class="lgpi-kpis">';
 		self::kpi( __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['visitors'] ), '', self::delta( $cur['visitors'], $prev['visitors'] ) );
 		self::kpi( __( 'Page views', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['views'] ), '', self::delta( $cur['views'], $prev['views'] ) );
@@ -521,6 +517,40 @@ class LGPI_Admin {
 		echo '</div>';
 		self::hub_card();
 		LGPI_Recommend::render( 'dashboard' );
+	}
+
+	/**
+	 * Day the visit counter started (WordPress has no record of visits from before the plugin was active).
+	 *
+	 * @return string Y-m-d.
+	 */
+	public static function counting_since() {
+		static $day = null;
+		if ( null === $day ) {
+			global $wpdb;
+			$first = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(day) FROM %i', LGPI_DB::table( 'daily' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$inst  = wp_date( 'Y-m-d', (int) get_option( 'lgpi_installed_at', time() ) );
+			$day   = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $first ) && $first < $inst ? $first : $inst;
+		}
+		return $day;
+	}
+
+	/**
+	 * Note when a period starts before the counter did: what already has history and what starts now.
+	 *
+	 * @param string $since Y-m-d.
+	 */
+	private static function history_note( $since ) {
+		$start = self::counting_since();
+		if ( $since >= $start ) {
+			return;
+		}
+		$text = LGPI_Plugin::has_woo()
+			/* translators: %s: date */
+			? __( 'Orders, sales, products, discount codes, stock and the journeys of past orders already include your store’s history from WooCommerce. Visits, page views and time per page are counted from %s — WordPress keeps no record of visits from before the plugin was active.', 'laghavi-performance-insight-for-woocommerce' )
+			/* translators: %s: date */
+			: __( 'Visits are counted from %s — WordPress keeps no record of visits from before the plugin was active.', 'laghavi-performance-insight-for-woocommerce' );
+		echo '<div class="lgpi-note">' . esc_html( sprintf( $text, wp_date( get_option( 'date_format' ), strtotime( $start ) ) ) ) . '</div>';
 	}
 
 	/**
@@ -647,6 +677,9 @@ class LGPI_Admin {
 		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html__( 'Channels', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>' . wp_kses( self::export_link( 'channels' ), self::LINK_HTML + array( 'span' => array( 'class' => true ) ) ) . '</div><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>' . esc_html__( 'Channel', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">%</th><th class="n">' . esc_html__( 'Change', 'laghavi-performance-insight-for-woocommerce' ) . '</th>' . ( $orders ? '<th class="n">' . esc_html__( 'Orders', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Sales', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Conversion', 'laghavi-performance-insight-for-woocommerce' ) . '</th>' : '' ) . '</tr></thead><tbody>';
 		$sum = max( 1, array_sum( $t['src'] ) );
 		$src = $t['src'];
+		foreach ( array_keys( $orders ) as $k ) {
+			$src[ $k ] = $src[ $k ] ?? 0;   // past orders show even before visits were counted
+		}
 		arsort( $src );
 		foreach ( $src as $k => $n ) {
 			$d = self::delta( $n, $p['src'][ $k ] ?? 0 );
@@ -661,6 +694,7 @@ class LGPI_Admin {
 			echo '</tr>';
 		}
 		echo '</tbody></table></div>' . ( $orders ? '<p class="lgpi-muted">' . esc_html__( 'Orders by the source WooCommerce recorded with each order (order attribution).', 'laghavi-performance-insight-for-woocommerce' ) . '</p>' : '' ) . '</div>';
+		self::history_note( $since );
 		$plain = function ( $k ) {
 			return esc_html( $k );
 		};
@@ -708,7 +742,7 @@ class LGPI_Admin {
 		foreach ( $steps as $s ) {
 			list( $label, $type, $id ) = self::step_info( $s[0] ?? '' );
 			$cls                       = 'product' === $type ? 'p' : ( in_array( $type, array( 'product_cat', 'product_tag', 'shop' ), true ) ? 'c' : '' );
-			$inner                     = '<b>' . esc_html( wp_html_excerpt( $label, 40, '…' ) ) . '</b><i>' . esc_html( self::duration( (int) ( $s[1] ?? 0 ) ) ) . '</i>';
+			$inner                     = '<b>' . esc_html( wp_html_excerpt( $label, 40, '…' ) ) . '</b>' . ( (int) ( $s[1] ?? 0 ) < 0 ? '' : '<i>' . esc_html( self::duration( (int) ( $s[1] ?? 0 ) ) ) . '</i>' );
 			if ( $links && $id && in_array( $type, array( 'product', 'page', 'post' ), true ) ) {
 				$out[] = '<a class="lgpi-step ' . esc_attr( $cls ) . '" href="' . esc_url( self::url( 'product' === $type ? 'lgpi-products' : 'lgpi-pages', array( 'item' => $type . ':' . $id ) ) ) . '">' . $inner . '</a>';
 			} else {
@@ -767,6 +801,10 @@ class LGPI_Admin {
 	 * Customer journeys: where buyers, cart abandoners and new accounts came from and what they looked at.
 	 */
 	private static function page_journeys() {
+		$importing = LGPI_Plugin::has_woo() && ! get_option( 'lgpi_history_done' );
+		if ( $importing ) {
+			LGPI_History::run();   // first 200 past orders now, the rest in the background
+		}
 		list( $since, $until, $label ) = self::range();
 		$all                           = LGPI_Journey::rows( $since, $until );
 		$labels                        = self::source_labels();
@@ -774,6 +812,9 @@ class LGPI_Admin {
 		$filter                        = sanitize_key( self::view_arg( 'jo' ) );
 		$fsrc                          = sanitize_key( self::view_arg( 'js' ) );
 		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'Customer journeys', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html( sprintf( /* translators: %s: period */ __( 'Every visit that ended in an order, a cart or a new account — where it came from, each page and product looked at, and the time spent on each. %s.', 'laghavi-performance-insight-for-woocommerce' ), $label ) ) . '</p></div></div>';
+		if ( $importing && ! get_option( 'lgpi_history_done' ) ) {
+			echo '<div class="lgpi-note">' . esc_html__( 'Bringing in the journeys of your past orders and unfinished checkouts from WooCommerce — refresh in a minute.', 'laghavi-performance-insight-for-woocommerce' ) . '</div>';
+		}
 		LGPI_Recommend::render( 'journeys' );
 		$o   = array_filter( $all, fn( $j ) => 'order' === $j['status'] );
 		$ab  = array_filter( $all, fn( $j ) => 'abandoned' === $j['status'] );
@@ -905,6 +946,9 @@ class LGPI_Admin {
 		foreach ( array_slice( $list, 0, 100 ) as $j ) {
 			$st = $j['status'];
 			echo '<div class="lgpi-journey"><div class="lgpi-jhead"><span class="lgpi-pill jo-' . esc_attr( $st ) . '">' . esc_html( $outs[ $st ] ?? $st ) . '</span>';
+			if ( ! empty( $j['imp'] ) ) {
+				echo ' <span class="lgpi-muted" title="' . esc_attr__( 'Imported from WooCommerce’s order attribution: the source, landing page, number of pages and time before the order. Time per page is only known for visits counted by this plugin.', 'laghavi-performance-insight-for-woocommerce' ) . '">' . esc_html__( 'from WooCommerce’s order record', 'laghavi-performance-insight-for-woocommerce' ) . '</span>';
+			}
 			if ( (int) $j['acct'] && 'account' !== $st ) {
 				echo ' <span class="lgpi-pill jo-account">' . esc_html__( '+ account', 'laghavi-performance-insight-for-woocommerce' ) . '</span>';
 			}
@@ -1108,7 +1152,7 @@ class LGPI_Admin {
 			echo '<div class="lgpi-step"><span class="lgpi-step-l">' . esc_html( $st[0] ) . '</span><span class="lgpi-step-bar"><i style="width:' . esc_attr( (string) max( 1, round( min( 100, $st[1] / $top * 100 ) ) ) ) . '%"></i></span><strong>' . esc_html( number_format_i18n( $st[1] ) ) . '</strong><em>' . ( null === $drop ? '' : esc_html( sprintf( /* translators: %s: percent */ __( '−%s%% left', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $drop ) ) ) ) . '</em></div>';
 			$prev = $st[1];
 		}
-		echo '</div><p class="lgpi-muted">' . esc_html__( 'Product viewers and checkout visitors are counted once a day; add-to-carts and orders are all of them. The biggest drop is the step to work on first.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
+		echo '</div><p class="lgpi-muted">' . esc_html__( 'Product viewers and checkout visitors are counted once a day; add-to-carts and orders are all of them. The biggest drop is the step to work on first.', 'laghavi-performance-insight-for-woocommerce' ) . ( ! $prod && $orders && $since < self::counting_since() ? ' ' . esc_html__( 'Product views start on the day the plugin was activated; orders include your store’s history.', 'laghavi-performance-insight-for-woocommerce' ) : '' ) . '</p></div>';
 	}
 
 	/**
@@ -2008,52 +2052,6 @@ class LGPI_Admin {
 		if ( $err ) {
 			echo '<div class="lgpi-note err">' . esc_html( $err ) . '</div>';
 		}
-	}
-
-	/**
-	 * Review request: a dismissible notice for administrators, 3 days after install, shown only on the
-	 * WordPress Dashboard, the Plugins screen and this plugin's own screens. Closing it or "Maybe later" asks
-	 * again after 24 hours; "I already did" stops it for good. Never a pop-up that blocks the screen.
-	 */
-	public static function review_notice() {
-		if ( ! current_user_can( self::CAP ) ) {
-			return;
-		}
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		$ours   = in_array( self::current_page(), self::PAGES, true );
-		if ( ! $ours && ! ( $screen && in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) ) {
-			return;
-		}
-		$uid = get_current_user_id();
-		if ( get_user_meta( $uid, 'lgpi_review_done', true ) || (int) get_user_meta( $uid, 'lgpi_review_later', true ) > time() ) {
-			return;
-		}
-		$since = (int) get_option( 'lgpi_installed_at', 0 );
-		if ( ! $since || time() - $since < 3 * DAY_IN_SECONDS ) {
-			return;
-		}
-		$rate  = 'https://wordpress.org/support/plugin/laghavi-performance-insight-for-woocommerce/reviews/#new-post';
-		$later = wp_nonce_url( admin_url( 'admin-post.php?action=lgpi_review&do=later' ), 'lgpi_review' );
-		$done  = wp_nonce_url( admin_url( 'admin-post.php?action=lgpi_review&do=done' ), 'lgpi_review' );
-		echo '<div class="notice notice-info lgpi-review-notice" style="border-left-color:#f0b429;display:flex;align-items:center;gap:14px;padding:12px 14px"><span style="font-size:28px;line-height:1;color:#f0b429;letter-spacing:1px">★★★★★</span><div style="flex:1"><p style="margin:0 0 6px"><strong>' . esc_html__( 'Enjoying Performance Insight?', 'laghavi-performance-insight-for-woocommerce' ) . '</strong> ' . esc_html__( 'A quick review on WordPress.org helps other store owners find it — and keeps this plugin free.', 'laghavi-performance-insight-for-woocommerce' ) . '</p><p style="margin:0"><a class="button button-primary" href="' . esc_url( $rate ) . '" target="_blank" rel="noopener" onclick="this.closest(\'.lgpi-review-notice\').querySelector(\'.lgpi-rv-done\').click()">' . esc_html__( '★ Rate it on WordPress.org', 'laghavi-performance-insight-for-woocommerce' ) . '</a> <a class="button" href="' . esc_url( $later ) . '">' . esc_html__( 'Maybe later', 'laghavi-performance-insight-for-woocommerce' ) . '</a> <a class="lgpi-rv-done" href="' . esc_url( $done ) . '" style="margin-left:8px">' . esc_html__( 'I already did', 'laghavi-performance-insight-for-woocommerce' ) . '</a></p></div><a href="' . esc_url( $later ) . '" class="lgpi-rv-x" title="' . esc_attr__( 'Close — remind me tomorrow', 'laghavi-performance-insight-for-woocommerce' ) . '" style="align-self:flex-start;text-decoration:none;color:#787c82;font-size:20px;line-height:1">×</a></div>';
-	}
-
-	/**
-	 * Review notice buttons: later (ask again in 14 days) or done (never again).
-	 */
-	public static function handle_review() {
-		check_admin_referer( 'lgpi_review' );
-		if ( current_user_can( self::CAP ) ) {
-			$do = isset( $_GET['do'] ) ? sanitize_key( wp_unslash( $_GET['do'] ) ) : '';
-			if ( 'later' === $do ) {
-				update_user_meta( get_current_user_id(), 'lgpi_review_later', time() + DAY_IN_SECONDS );
-			} else {
-				update_user_meta( get_current_user_id(), 'lgpi_review_done', 1 );
-			}
-		}
-		$back = wp_get_referer();
-		wp_safe_redirect( $back ? $back : admin_url( 'admin.php?page=lgpi' ) );
-		exit;
 	}
 
 	/**

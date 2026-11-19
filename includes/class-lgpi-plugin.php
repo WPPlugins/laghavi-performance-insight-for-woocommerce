@@ -39,6 +39,8 @@ final class LGPI_Plugin {
 		LGPI_Tracker::init();
 		LGPI_Stock::init();
 		LGPI_Journey::init();
+		LGPI_History::init();
+		LGPI_Notices::init();
 		LGPI_Report::init();
 		LGPI_Woo::init();
 		LGPI_Bots::init();
@@ -59,6 +61,7 @@ final class LGPI_Plugin {
 			wp_schedule_event( time() + 600, 'daily', 'lgpi_daily' );
 		}
 		add_option( 'lgpi_installed_at', time() );
+		LGPI_History::schedule();
 	}
 
 	/**
@@ -66,6 +69,7 @@ final class LGPI_Plugin {
 	 */
 	public static function deactivate() {
 		wp_clear_scheduled_hook( 'lgpi_daily' );
+		wp_clear_scheduled_hook( 'lgpi_import_history' );
 		// Never leave products hidden once the plugin that would show them again is off.
 		if ( self::has_woo() && function_exists( 'wc_get_product' ) ) {
 			LGPI_Stock::sync_all( false );
@@ -78,6 +82,8 @@ final class LGPI_Plugin {
 	public function maybe_upgrade() {
 		if ( get_option( 'lgpi_db_version' ) !== LGPI_DB::VERSION ) {
 			LGPI_DB::install();
+			add_option( 'lgpi_installed_at', time() );
+			LGPI_History::schedule();   // 1.6: bring in past orders and unfinished checkouts
 		}
 	}
 

@@ -206,7 +206,7 @@ class LGPI_Journey {
 	 * @param string   $ref Tracker referring host.
 	 * @return array [src, ref, utm]
 	 */
-	private static function from_attribution( $o, $src, $ref ) {
+	public static function from_attribution( $o, $src, $ref ) {
 		$type   = (string) $o->get_meta( '_wc_order_attribution_source_type' );
 		$source = strtolower( (string) $o->get_meta( '_wc_order_attribution_utm_source' ) );
 		$medium = strtolower( (string) $o->get_meta( '_wc_order_attribution_utm_medium' ) );
