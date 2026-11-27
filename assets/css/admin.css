@@ -263,3 +263,9 @@ a.lgpi-step:hover{border-color:#2271b1}
 .lgpi-rec-dismiss{margin-left:6px;color:#646970;font-size:12px}
 .lgpi-rec-list{margin:0 0 10px 16px;list-style:disc}
 .lgpi-rec-plugin{border-top:1px solid var(--lgpi-line);padding-top:10px;margin-top:10px}
+/* Search (Google Search Console, Bing) */
+.lgpi-engine{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;color:#fff;font-weight:700;font-size:13px;margin-right:4px;vertical-align:-4px;font-family:Arial,sans-serif}
+.lgpi-engine.g{background:#4285f4}.lgpi-engine.b{background:#008373}
+.lgpi-search-intro h3{justify-content:flex-start}
+.lgpi-conn h4{margin:6px 0 10px;font-size:13px}
+.lgpi-conn .description{max-width:520px}

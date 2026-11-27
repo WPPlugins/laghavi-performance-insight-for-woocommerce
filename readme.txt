@@ -4,7 +4,7 @@ Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conver
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,17 @@ Performance Insight lives right inside your **WooCommerce** menu, next to Orders
 * Which coupons bring sales, and which ones nobody uses?
 * What is out of stock or running low — and is a sold-out product still getting visitors?
 * Which pages and products have SEO problems, and what exactly to fix?
+
+= Google Search Console and Bing searches — new in 1.7 =
+
+Connect **Google Search Console** (sign in with Google) and **Bing Webmaster Tools** (paste your API key) on the new **Search** screen — both optional and read-only:
+
+* Clicks, impressions, click rate and average position for your site, compared with the period before.
+* **Landing pages from search with their visitors, orders and sales** from Performance Insight and WooCommerce — see which searches really sell.
+* Top searches on Google and Bing, and **quick wins**: searches where you already show on page one but few people click.
+* On every page's and product's detail screen: the Google searches that bring people to it, and its Bing clicks.
+
+Bing also powers results in Copilot, DuckDuckGo and Yahoo.
 
 = Customer journeys — new in 1.4 =
 
@@ -74,10 +85,10 @@ To-do cards point out what needs attention: failed renewals to follow up, trials
 = Privacy friendly, GDPR friendly =
 
 * **No cookies** and **no IP addresses** stored. A visitor is counted once per day with a one-way code that changes every day.
-* Country comes from the browser's time zone — no IP lookup, no outside service.
+* Country comes from the browser's time zone (also the older names some browsers still send, such as Asia/Calcutta), or from the country header your host or CDN already adds — no IP lookup, no outside service.
 * Raw page views are kept for 4 days only; after that only daily totals remain.
 * Your own staff (administrators, shop managers — you choose) are not counted, bots are filtered and "Do Not Track" is respected.
-* **Everything stays in your own WordPress database.** The only thing that can ever leave your site is the optional feedback form when you deactivate the plugin — and only if you press “Submit & Deactivate”.
+* **Everything stays in your own WordPress database.** Nothing about your visitors or orders ever leaves your site. Only if you choose to connect Google or Bing does the plugin talk to them (see External services), and the optional feedback form when you deactivate sends only what you type.
 
 = Light and fast =
 
@@ -146,9 +157,13 @@ No. Pages are not changed. A tiny script (about 1 KB) sends one small request af
 
 The plugin sets no cookies and stores no IP addresses. Check your local law and your own privacy policy, but this plugin is built to need no consent for counting.
 
+= How do I connect Google Search Console and Bing? =
+
+Open WooCommerce → Performance Insight → Search. For Google, click "Sign in with Google", allow read-only access, and the matching Search Console property is picked for you. For Bing, open Bing Webmaster Tools → Settings → API access, copy your API key and paste it. Your site must be verified in each tool first (Bing can import it from Search Console in one click).
+
 = Is my data sent anywhere? =
 
-No. Everything stays in your WordPress database. The optional deactivation feedback form sends only what you choose to type (see External services). Only the separate Performance Insight Pro add-on (part of a paid Laghavi Ads Hub plan) sends data, and only after you connect it.
+No. Your visitor and order data stays in your WordPress database. If you connect Google Search Console or Bing Webmaster Tools, the plugin reads your search data from them (it does not send them your visitor or order data). The optional deactivation feedback form sends only what you choose to type (see External services). Only the separate Performance Insight Pro add-on (part of a paid Laghavi Ads Hub plan) sends data, and only after you connect it.
 
 = Will numbers match Google Analytics? =
 
@@ -186,13 +201,31 @@ Visits, page views and time on page can only be counted from the moment the plug
 
 == External services ==
 
-This plugin contacts one outside service, and only when you choose to:
+This plugin contacts outside services only when you choose to:
 
-* **Deactivation feedback (optional).** When you click "Deactivate" on the Plugins screen, a short form asks why. If you press "Submit & Deactivate", the plugin sends the reason you picked, the text you typed, your email and site address only if you entered or ticked them, and the plugin, WordPress, WooCommerce and PHP versions to Laghavi Digital at https://sh.laghavi.site/feedback, so we can fix what went wrong and reply if you asked. "Skip & Deactivate" sends nothing. [Privacy policy](https://laghavi.site/privacy-policy/)
+* **Deactivation feedback (optional).** When you click "Deactivate" on the Plugins screen, a short form asks why. If you press "Submit & Deactivate", the plugin sends the reason you picked, the text you typed, your email and site address only if you entered or ticked them, and the plugin, WordPress, WooCommerce and PHP versions to Laghavi Digital at https://sh.laghavi.site/feedback, so we can fix what went wrong and reply if you asked. "Skip & Deactivate" sends nothing. [Privacy policy](https://laghavi.site/privacy-policy-2/)
+
+* **Laghavi Connect (only if you click "Sign in with Google").** Google requires a registered app with a secret key for reading Search Console data, so sign-in goes through Laghavi Connect at https://sh.laghavi.site/connect/ (the same approach as Site Kit and MonsterInsights). When you click the button, your browser is sent there with your site address, the address to return to, and a one-time public key; it sends you on to Google's consent screen, then hands the sign-in back to your site sealed with that one-time key, so only your admin session can open it. Afterwards, about once an hour while you look at the Search screen, your site sends its Google refresh token to https://sh.laghavi.site/connect/refresh.php to get a short-lived access token, because Google needs the app's secret for that. Laghavi Connect stores nothing — no tokens and no search data — and your search data is read by your site directly from Google. [Terms](https://laghavi.site/terms-conditions/) · [Privacy policy](https://laghavi.site/privacy-policy-2/)
+* **Google Search Console API and Google sign-in (only after you connect Google).** Your site reads your Search Console data (searches, pages, clicks, impressions, positions) from https://www.googleapis.com/webmasters/v3/ with read-only access, and withdraws access at https://oauth2.googleapis.com/revoke when you click Disconnect. Nothing about your visitors or orders is sent. [Google Terms](https://policies.google.com/terms) · [Google Privacy Policy](https://policies.google.com/privacy)
+* **Bing Webmaster Tools API (only after you paste a Bing API key).** Your site reads your Bing search data from https://ssl.bing.com/webmaster/api.svc/json/ using your key. Nothing about your visitors or orders is sent. [Microsoft Services Agreement](https://www.microsoft.com/servicesagreement) · [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement)
 
 The review request link opens WordPress.org in your browser; the plugin itself sends nothing.
 
 == Changelog ==
+
+= 1.7.0 =
+* New Search screen: connect Google Search Console (sign in with Google) and Bing Webmaster Tools (API key). Clicks, impressions, click rate and position compared with the period before, top searches, quick wins, and landing pages with their visitors, orders and sales.
+* New: Google searches and Bing clicks on every page's and product's detail screen.
+* Google and Bing access is read-only and stored encrypted with your site's own keys. Disconnect deletes it and also withdraws Google access; deleting the plugin deletes it too.
+* Includes all accuracy fixes from 1.6.1.
+
+= 1.6.1 =
+* More accurate counting: speed and cache plugins (LiteSpeed Cache, WP Rocket, Perfmatters, SiteGround Speed Optimizer, Autoptimize, NitroPack and others) are asked not to delay, defer or combine the counter. A delayed counter only ran after a scroll or tap, so quick visits were missed.
+* More accurate countries: older time zone names that browsers still send (for example Asia/Calcutta from Chrome on Windows in India) are now recognised. When the browser gives no usable time zone, the country header from Cloudflare, CloudFront or your host is used, then the region of the browser language.
+* More accurate sources: visits from the Instagram, Facebook, TikTok, Snapchat, LinkedIn, Pinterest, X and Threads apps are counted as social even when the app hides the referrer, and Android apps (Gmail, Google app, WhatsApp, ChatGPT…) are recognised. utm_source=chatgpt.com and similar tags count as AI assistants; igshid, fbclid and srsltid are understood.
+* Pages the browser prepares in advance (prerendering) are only counted when the visitor really opens them, and pages shown again with the Back button are counted.
+* New: the Dashboard warns when nothing has been counted for two days and names the speed or cache plugin that may be the cause.
+* The counter script and its address have new names that ad blockers' lists don't catch; the old ones keep working for pages cached before the update.
 
 = 1.6.0 =
 * New: on activation, past orders and unfinished checkouts are brought in from WooCommerce's own records (order attribution: source, landing page, pages seen, device and session start), so Journeys and Sources show your store's history straight away instead of zeros. They are marked "from WooCommerce's order record". Runs in the background in batches of 200.
@@ -255,6 +288,12 @@ The review request link opens WordPress.org in your browser; the plugin itself s
 * First release.
 
 == Upgrade Notice ==
+
+= 1.7.0 =
+New Search screen with Google Search Console and Bing searches next to your visitors and sales, plus more accurate visitors, countries and sources. Purge your page cache once after updating.
+
+= 1.6.1 =
+More accurate visitors, countries and traffic sources (cache plugins, in-app browsers, older time zone names). Purge your page cache once after updating.
 
 = 1.6.0 =
 Shows your past orders and unfinished checkouts right after install, instead of empty screens.

@@ -28,7 +28,7 @@ class LGPI_Admin {
 		),
 	);
 
-	const PAGES = array( 'lgpi', 'lgpi-visitors', 'lgpi-sources', 'lgpi-pages', 'lgpi-products', 'lgpi-coupons', 'lgpi-stock', 'lgpi-journeys', 'lgpi-rinnovo', 'lgpi-languages', 'lgpi-logins', 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' );
+	const PAGES = array( 'lgpi', 'lgpi-visitors', 'lgpi-sources', 'lgpi-pages', 'lgpi-search', 'lgpi-products', 'lgpi-coupons', 'lgpi-stock', 'lgpi-journeys', 'lgpi-rinnovo', 'lgpi-languages', 'lgpi-logins', 'lgpi-seo', 'lgpi-connect', 'lgpi-settings' );
 
 	/** Date ranges offered above every report. */
 	const RANGES = array( 'today', 'yesterday', '7d', '30d', 'month', 'lastmonth', 'year', 'custom' );
@@ -115,6 +115,7 @@ class LGPI_Admin {
 			'lgpi-sources'  => array( __( 'Traffic sources', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
 			'lgpi-pages'    => array( __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
 			'lgpi-seo'      => array( __( 'SEO scores', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
+			'lgpi-search'   => array( __( 'Search', 'laghavi-performance-insight-for-woocommerce' ), self::VIEW ),
 			'lgpi-settings' => array( __( 'Settings', 'laghavi-performance-insight-for-woocommerce' ), self::CAP ),
 		);
 		if ( LGPI_Plugin::has_woo() ) {
@@ -239,6 +240,9 @@ class LGPI_Admin {
 			case 'lgpi-seo':
 				self::page_seo();
 				break;
+			case 'lgpi-search':
+				LGPI_Search_View::page();
+				break;
 			case 'lgpi-connect':
 				self::page_hub();
 				break;
@@ -263,6 +267,7 @@ class LGPI_Admin {
 			'lgpi-visitors' => array( 'dashicons-groups', __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ) ),
 			'lgpi-sources'  => array( 'dashicons-randomize', __( 'Sources', 'laghavi-performance-insight-for-woocommerce' ) ),
 			'lgpi-pages'    => array( 'dashicons-admin-page', __( 'Pages & posts', 'laghavi-performance-insight-for-woocommerce' ) ),
+			'lgpi-search'   => array( 'dashicons-chart-line', __( 'Search', 'laghavi-performance-insight-for-woocommerce' ) ),
 		);
 		if ( LGPI_Plugin::has_woo() ) {
 			$items['lgpi-journeys'] = array( 'dashicons-location-alt', __( 'Journeys', 'laghavi-performance-insight-for-woocommerce' ) );
@@ -442,6 +447,51 @@ class LGPI_Admin {
 	 * Dashboard: totals with the change vs the previous period, visitors per day, right now, sources, devices,
 	 * top countries, top 5 pages and products, and what the Hub adds.
 	 */
+	/**
+	 * Warn when nothing has been counted for two days, and name the speed / cache plugin that most often causes it.
+	 */
+	private static function tracking_check() {
+		if ( time() - (int) get_option( 'lgpi_installed_at' ) < 2 * DAY_IN_SECONDS ) {
+			return;
+		}
+		$last = LGPI_DB::last_hit();
+		if ( $last && time() - $last < 2 * DAY_IN_SECONDS ) {
+			return;
+		}
+		$known = array(
+			'litespeed-cache/litespeed-cache.php'     => 'LiteSpeed Cache',
+			'wp-rocket/wp-rocket.php'                 => 'WP Rocket',
+			'perfmatters/perfmatters.php'             => 'Perfmatters',
+			'sg-cachepress/sg-cachepress.php'         => 'Speed Optimizer (SiteGround)',
+			'autoptimize/autoptimize.php'             => 'Autoptimize',
+			'w3-total-cache/w3-total-cache.php'       => 'W3 Total Cache',
+			'wp-optimize/wp-optimize.php'             => 'WP-Optimize',
+			'nitropack/main.php'                      => 'NitroPack',
+			'flying-scripts/flying-scripts.php'       => 'Flying Scripts',
+			'wp-meteor/wp-meteor.php'                 => 'WP Meteor',
+			'hummingbird-performance/wp-hummingbird.php' => 'Hummingbird',
+		);
+		$active = array();
+		foreach ( $known as $file => $name ) {
+			if ( is_plugin_active( $file ) ) {
+				$active[] = $name;
+			}
+		}
+		echo '<div class="notice notice-warning inline lgpi-act warn"><p><span class="dashicons dashicons-warning"></span> <strong>' . esc_html__( 'No visits were counted in the last two days.', 'laghavi-performance-insight-for-woocommerce' ) . '</strong> ';
+		if ( $active ) {
+			echo esc_html(
+				sprintf(
+					/* translators: %s: plugin names */
+					__( 'A speed or cache plugin may be holding back the counter (%s). Performance Insight asks it not to, but if you set "Delay JavaScript", "Load JS deferred" or "Combine JS" by hand, add "lgpiTrack" and "laghavi-performance-insight-for-woocommerce/assets/js/" to its exclusions, then purge the cache.', 'laghavi-performance-insight-for-woocommerce' ),
+					implode( ', ', $active )
+				)
+			);
+		} else {
+			esc_html_e( 'If your site uses a cache, purge it once. Check that your own visits are not the only ones (logged-in staff and excluded IP addresses are not counted).', 'laghavi-performance-insight-for-woocommerce' );
+		}
+		echo '</p></div>';
+	}
+
 	private static function page_dashboard() {
 		list( $since, $until, $label, $psince, $puntil ) = self::range();
 		$cur  = self::site_totals( $since, $until );
@@ -456,6 +506,7 @@ class LGPI_Admin {
 		$ptot = $woo ? LGPI_Store::totals( $psince, $puntil ) : $none;
 		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . '</h2><p>' . esc_html__( 'Your site and store at a glance. Numbers count each visitor once a day, without cookies.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
 		self::history_note( $since );
+		self::tracking_check();
 		echo '<div class="lgpi-kpis">';
 		self::kpi( __( 'Visitors', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['visitors'] ), '', self::delta( $cur['visitors'], $prev['visitors'] ) );
 		self::kpi( __( 'Page views', 'laghavi-performance-insight-for-woocommerce' ), number_format_i18n( $cur['views'] ), '', self::delta( $cur['views'], $prev['views'] ) );
@@ -1412,6 +1463,7 @@ class LGPI_Admin {
 			)
 		);
 		echo '</div></div>';
+		LGPI_Search_View::item_block( $type, $id );
 		if ( $seo ) {
 			$levels = array(
 				'high'   => __( 'Important', 'laghavi-performance-insight-for-woocommerce' ),

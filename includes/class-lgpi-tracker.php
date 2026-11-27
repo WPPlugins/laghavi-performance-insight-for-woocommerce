@@ -24,6 +24,62 @@ class LGPI_Tracker {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 		add_action( 'woocommerce_add_to_cart', array( __CLASS__, 'added_to_cart' ), 10, 2 );
+		// Speed / cache plugins must not delay, combine or defer the counter: a delayed script only runs after the
+		// visitor scrolls or taps, so people who look and leave were never counted.
+		add_filter( 'script_loader_tag', array( __CLASS__, 'script_tag' ), 10, 2 );
+		add_filter( 'wp_inline_script_attributes', array( __CLASS__, 'inline_attributes' ) );
+		foreach ( array( 'rocket_delay_js_exclusions', 'rocket_exclude_js', 'rocket_exclude_defer_js', 'litespeed_optm_js_defer_exc', 'litespeed_optimize_js_excludes', 'litespeed_optm_gm_js_exc', 'perfmatters_delay_js_exclusions', 'sgo_javascript_combine_exclude', 'sgo_js_minify_exclude', 'sgo_js_async_exclude', 'autoptimize_filter_js_exclude', 'wpmeteor_exclude', 'flying_scripts_exclude', 'nitropack_excluded_scripts' ) as $hook ) {
+			add_filter( $hook, array( __CLASS__, 'optimizer_exclude' ) );
+		}
+	}
+
+	/** Words that identify the counter for speed plugins' "don't delay / don't combine" lists. */
+	const KEYWORDS = array( 'laghavi-performance-insight-for-woocommerce/assets/js/', 'lgpiTrack', 'lgpi-track' );
+
+	/**
+	 * Add the counter to a speed plugin's exclusion list (array, or comma / line separated text).
+	 *
+	 * @param mixed $list Current list.
+	 * @return mixed
+	 */
+	public static function optimizer_exclude( $list ) {
+		if ( is_array( $list ) ) {
+			return array_values( array_unique( array_merge( $list, self::KEYWORDS ) ) );
+		}
+		if ( is_string( $list ) ) {
+			$sep = false !== strpos( $list, "\n" ) ? "\n" : ',';
+			return trim( $list . ( '' === trim( $list ) ? '' : $sep ) . implode( $sep, self::KEYWORDS ), $sep . ' ' );
+		}
+		return $list;
+	}
+
+	/**
+	 * Mark the counter's script tag as "leave alone" for LiteSpeed, Cloudflare Rocket Loader and similar.
+	 *
+	 * @param string $tag    Script tag.
+	 * @param string $handle Handle.
+	 * @return string
+	 */
+	public static function script_tag( $tag, $handle ) {
+		if ( 'lgpi-track' !== $handle || false !== strpos( $tag, 'data-no-optimize' ) ) {
+			return $tag;
+		}
+		return str_replace( '<script ', '<script data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-cfasync="false" ', $tag );
+	}
+
+	/**
+	 * The same marks on the counter's small settings script.
+	 *
+	 * @param array $attributes Attributes.
+	 * @return array
+	 */
+	public static function inline_attributes( $attributes ) {
+		if ( isset( $attributes['id'] ) && 0 === strpos( (string) $attributes['id'], 'lgpi-track-js' ) ) {
+			$attributes['data-no-optimize'] = '1';
+			$attributes['data-no-defer']    = '1';
+			$attributes['data-cfasync']     = 'false';
+		}
+		return $attributes;
 	}
 
 	/**
@@ -86,7 +142,7 @@ class LGPI_Tracker {
 		list( $type, $id ) = is_404() ? array( 'notfound', 0 ) : self::current_object();
 		wp_enqueue_script(
 			'lgpi-track',
-			LGPI_URL . 'assets/js/track.js',
+			LGPI_URL . 'assets/js/pi.js',
 			array(),
 			LGPI_VERSION,
 			array(
@@ -98,12 +154,12 @@ class LGPI_Tracker {
 			'lgpi-track',
 			'lgpiTrack',
 			array(
-				'url' => esc_url_raw( rest_url( 'lgpi/v1/hit' ) ),
+				'url' => esc_url_raw( rest_url( 'lgpi/v1/p' ) ),
 				't'   => $type,
 				'i'   => $id,
 				'dnt' => (int) LGPI_Plugin::settings()['respect_dnt'],
 				'co'    => (int) ( function_exists( 'is_checkout' ) && is_checkout() && ! is_wc_endpoint_url( 'order-received' ) ),
-				'leave' => esc_url_raw( rest_url( 'lgpi/v1/leave' ) ),
+				'leave' => esc_url_raw( rest_url( 'lgpi/v1/d' ) ),
 				's'     => is_search() ? mb_substr( get_search_query( false ), 0, 100 ) : '',
 				'nf'    => is_404() ? self::request_path() : '',
 			)
@@ -114,13 +170,25 @@ class LGPI_Tracker {
 	 * REST endpoint for the counter.
 	 */
 	public static function routes() {
+		// /p and /d are the current addresses; /hit and /leave stay for pages cached before 1.6.1.
+		foreach ( array( '/p', '/hit' ) as $route ) {
+			register_rest_route(
+				'lgpi/v1',
+				$route,
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'hit' ),
+					'permission_callback' => '__return_true', // Public by design: it only counts a page view.
+				)
+			);
+		}
 		register_rest_route(
 			'lgpi/v1',
-			'/hit',
+			'/d',
 			array(
 				'methods'             => 'POST',
-				'callback'            => array( __CLASS__, 'hit' ),
-				'permission_callback' => '__return_true', // Public by design: it only counts a page view.
+				'callback'            => array( __CLASS__, 'leave' ),
+				'permission_callback' => '__return_true', // Public by design: it only adds the seconds a page was open.
 			)
 		);
 		register_rest_route(
@@ -231,7 +299,7 @@ class LGPI_Tracker {
 				return new WP_REST_Response( null, 204 );
 			}
 		}
-		$source   = self::source( isset( $body['r'] ) ? (string) $body['r'] : '', isset( $body['u'] ) ? (string) $body['u'] : '' );
+		$source   = self::source( isset( $body['r'] ) ? (string) $body['r'] : '', isset( $body['u'] ) ? (string) $body['u'] : '', $ua );
 		$device   = self::device( isset( $body['w'] ) ? (int) $body['w'] : 0, $ua );
 		$fp       = self::fingerprint( $ua );
 		$new_site = LGPI_DB::first_seen( md5( $fp . '|site' ) );
@@ -241,7 +309,7 @@ class LGPI_Tracker {
 		$referrer = isset( $body['r'] ) ? (string) $body['r'] : '';
 		$query    = isset( $body['u'] ) ? (string) $body['u'] : '';
 		$tz       = isset( $body['z'] ) ? sanitize_text_field( (string) $body['z'] ) : '';
-		$cc       = self::country( $tz );
+		$cc       = self::country( $tz, isset( $body['l'] ) ? (string) $body['l'] : '' );
 		$host     = self::referrer_host( $referrer );
 		$pairs    = array(
 			array( 'country', $cc ),
@@ -256,7 +324,13 @@ class LGPI_Tracker {
 		}
 		if ( $new_site ) {
 			// Where the visit came from is counted once per visitor and day (on their first page).
-			if ( '' !== $host ) {
+			$hint = self::app_referrer( $referrer );
+			if ( ! $hint && '' === $host ) {
+				$hint = self::hint( $query, $ua );
+			}
+			if ( $hint && 'email' !== $hint[0] ) {
+				$pairs[] = array( $hint[0], $hint[1] );
+			} elseif ( '' !== $host && 0 !== strpos( $referrer, 'android-app://' ) ) {
 				// AI first: gemini.google.com is an assistant, not Google search.
 				$ai     = self::ai( $host );
 				$engine = $ai ? null : self::engine( $host );
@@ -356,7 +430,7 @@ class LGPI_Tracker {
 	 * @param string $query    Landing page query string.
 	 * @return string One of LGPI_DB::SOURCES.
 	 */
-	public static function source( $referrer, $query ) {
+	public static function source( $referrer, $query, $ua = '' ) {
 		parse_str( ltrim( $query, '?' ), $q );
 		$medium = strtolower( (string) ( $q['utm_medium'] ?? '' ) );
 		$src    = strtolower( (string) ( $q['utm_source'] ?? '' ) );
@@ -373,8 +447,17 @@ class LGPI_Tracker {
 		}
 		$host = strtolower( (string) wp_parse_url( $referrer, PHP_URL_HOST ) );
 		$own  = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$app  = self::app_referrer( $referrer );
+		if ( $app ) {
+			return array( 'ai' => 'ai', 'engine' => 'search', 'social' => 'social', 'email' => 'email' )[ $app[0] ] ?? 'referral';
+		}
 		if ( '' === $host || $host === $own || 'www.' . $host === $own || 'www.' . $own === $host ) {
-			if ( 'social' === $medium || ! empty( $q['fbclid'] ) ) {
+			// No outside referrer: apps (Instagram, TikTok, WhatsApp…) and some AI assistants hide it.
+			$hint = self::hint( $query, $ua );
+			if ( $hint ) {
+				return array( 'ai' => 'ai', 'engine' => 'search', 'social' => 'social', 'email' => 'email' )[ $hint[0] ] ?? 'referral';
+			}
+			if ( 'social' === $medium ) {
 				return 'social';
 			}
 			return $medium ? 'referral' : 'direct';
@@ -389,6 +472,129 @@ class LGPI_Tracker {
 			return 'social';
 		}
 		return 'referral';
+	}
+
+	/**
+	 * Where a visit came from when the browser sent no referrer: the landing page's tags (utm_source=chatgpt.com,
+	 * fbclid, igshid…) or the in-app browser of a social app. [kind, name] with kind ai|engine|social|email, or null.
+	 *
+	 * @param string $query Landing page query string.
+	 * @param string $ua    User agent.
+	 * @return array|null
+	 */
+	public static function hint( $query, $ua ) {
+		parse_str( ltrim( (string) $query, '?' ), $q );
+		$src = strtolower( trim( (string) ( is_string( $q['utm_source'] ?? null ) ? $q['utm_source'] : '' ) ) );
+		$med = strtolower( trim( (string) ( is_string( $q['utm_medium'] ?? null ) ? $q['utm_medium'] : '' ) ) );
+		if ( '' !== $src ) {
+			$as_host = (string) preg_replace( '#^https?://#', '', $src );
+			$words   = array(
+				'chatgpt'    => 'ChatGPT',
+				'openai'     => 'ChatGPT',
+				'perplexity' => 'Perplexity',
+				'gemini'     => 'Gemini',
+				'copilot'    => 'Copilot',
+				'claude'     => 'Claude',
+				'deepseek'   => 'DeepSeek',
+				'grok'       => 'Grok',
+			);
+			$ai = self::ai( $as_host );
+			if ( ! $ai && isset( $words[ $src ] ) ) {
+				$ai = $words[ $src ];
+			}
+			if ( $ai ) {
+				return array( 'ai', $ai );
+			}
+			$social = array(
+				'ig'        => 'Instagram',
+				'instagram' => 'Instagram',
+				'fb'        => 'Facebook',
+				'facebook'  => 'Facebook',
+				'messenger' => 'Facebook',
+				'tiktok'    => 'TikTok',
+				'youtube'   => 'YouTube',
+				'yt'        => 'YouTube',
+				'linkedin'  => 'LinkedIn',
+				'pinterest' => 'Pinterest',
+				'snapchat'  => 'Snapchat',
+				'reddit'    => 'Reddit',
+				'whatsapp'  => 'WhatsApp',
+				'wa'        => 'WhatsApp',
+				'twitter'   => 'X (Twitter)',
+				'x'         => 'X (Twitter)',
+				'threads'   => 'Threads',
+				'telegram'  => 'Telegram',
+			);
+			$name = $social[ $src ] ?? self::social( $as_host );
+			if ( $name ) {
+				return array( 'social', $name );
+			}
+			$engine = self::engine( $as_host ) ? self::engine( $as_host ) : self::engine( $as_host . '.com' );
+			if ( $engine && preg_match( '/organic|seo|search/', $med ) ) {
+				return array( 'engine', $engine );
+			}
+		}
+		if ( ! empty( $q['srsltid'] ) ) {
+			return array( 'engine', 'Google' ); // Google Shopping / organic product results.
+		}
+		if ( ! empty( $q['igshid'] ) || ! empty( $q['ig_rid'] ) ) {
+			return array( 'social', 'Instagram' );
+		}
+		$apps = array(
+			'Instagram'   => '/Instagram/',
+			'Facebook'    => '/FBAN|FBAV|FB_IAB|FBIOS/',
+			'TikTok'      => '/musical_ly|BytedanceWebview|TikTok/i',
+			'Snapchat'    => '/Snapchat/',
+			'LinkedIn'    => '/LinkedInApp/',
+			'Pinterest'   => '/Pinterest/',
+			'X (Twitter)' => '/Twitter for|TwitterAndroid/',
+			'Threads'     => '/Barcelona/', // Threads app.
+		);
+		foreach ( $apps as $name => $re ) {
+			if ( '' !== $ua && preg_match( $re, $ua ) ) {
+				return array( 'social', $name );
+			}
+		}
+		if ( ! empty( $q['fbclid'] ) ) {
+			return array( 'social', 'Facebook' );
+		}
+		return null;
+	}
+
+	/**
+	 * Android apps send "android-app://com.package/" as the referrer. [kind, name] or null.
+	 *
+	 * @param string $referrer Referrer.
+	 * @return array|null
+	 */
+	public static function app_referrer( $referrer ) {
+		if ( 0 !== strpos( (string) $referrer, 'android-app://' ) ) {
+			return null;
+		}
+		$pkg  = strtolower( (string) wp_parse_url( $referrer, PHP_URL_HOST ) );
+		$apps = array(
+			'com.google.android.googlequicksearchbox' => array( 'engine', 'Google' ),
+			'com.google.android.gm'                   => array( 'email', 'Gmail' ),
+			'com.microsoft.office.outlook'            => array( 'email', 'Outlook' ),
+			'com.instagram.android'                   => array( 'social', 'Instagram' ),
+			'com.facebook.katana'                     => array( 'social', 'Facebook' ),
+			'com.facebook.orca'                       => array( 'social', 'Facebook' ),
+			'com.zhiliaoapp.musically'                => array( 'social', 'TikTok' ),
+			'com.ss.android.ugc.trill'                => array( 'social', 'TikTok' ),
+			'com.linkedin.android'                    => array( 'social', 'LinkedIn' ),
+			'com.pinterest'                           => array( 'social', 'Pinterest' ),
+			'com.reddit.frontpage'                    => array( 'social', 'Reddit' ),
+			'com.twitter.android'                     => array( 'social', 'X (Twitter)' ),
+			'com.whatsapp'                            => array( 'social', 'WhatsApp' ),
+			'org.telegram.messenger'                  => array( 'social', 'Telegram' ),
+			'com.snapchat.android'                    => array( 'social', 'Snapchat' ),
+			'com.google.android.youtube'              => array( 'social', 'YouTube' ),
+			'com.openai.chatgpt'                      => array( 'ai', 'ChatGPT' ),
+			'ai.perplexity.app.android'               => array( 'ai', 'Perplexity' ),
+			'com.google.android.apps.bard'            => array( 'ai', 'Gemini' ),
+			'com.anthropic.claude'                    => array( 'ai', 'Claude' ),
+		);
+		return $apps[ $pkg ] ?? null;
 	}
 
 	/**
@@ -498,20 +704,67 @@ class LGPI_Tracker {
 	}
 
 	/**
-	 * Country from the browser's time zone (no IP lookup); Cloudflare's country header when there is no time zone.
+	 * Old time zone names that browsers still send (Chrome on Windows in India sends "Asia/Calcutta") => country.
+	 * PHP only knows the current names, so without this list those visitors had no country.
+	 */
+	const TZ_ALIASES = array(
+		'Africa/Asmera'=>'ER', 'Africa/Timbuktu'=>'ML', 'America/Argentina/ComodRivadavia'=>'AR', 'America/Atka'=>'US', 'America/Buenos_Aires'=>'AR',
+		'America/Catamarca'=>'AR', 'America/Coral_Harbour'=>'CA', 'America/Cordoba'=>'AR', 'America/Ensenada'=>'MX', 'America/Fort_Wayne'=>'US',
+		'America/Godthab'=>'GL', 'America/Indianapolis'=>'US', 'America/Jujuy'=>'AR', 'America/Knox_IN'=>'US', 'America/Louisville'=>'US',
+		'America/Mendoza'=>'AR', 'America/Montreal'=>'CA', 'America/Nipigon'=>'CA', 'America/Pangnirtung'=>'CA', 'America/Porto_Acre'=>'BR',
+		'America/Rainy_River'=>'CA', 'America/Rosario'=>'AR', 'America/Santa_Isabel'=>'MX', 'America/Shiprock'=>'US', 'America/Thunder_Bay'=>'CA',
+		'America/Virgin'=>'VI', 'America/Yellowknife'=>'CA', 'Antarctica/South_Pole'=>'AQ', 'Asia/Ashkhabad'=>'TM', 'Asia/Calcutta'=>'IN',
+		'Asia/Choibalsan'=>'MN', 'Asia/Chongqing'=>'CN', 'Asia/Chungking'=>'CN', 'Asia/Dacca'=>'BD', 'Asia/Harbin'=>'CN',
+		'Asia/Istanbul'=>'TR', 'Asia/Kashgar'=>'CN', 'Asia/Katmandu'=>'NP', 'Asia/Macao'=>'MO', 'Asia/Rangoon'=>'MM',
+		'Asia/Saigon'=>'VN', 'Asia/Tel_Aviv'=>'IL', 'Asia/Thimbu'=>'BT', 'Asia/Ujung_Pandang'=>'ID', 'Asia/Ulan_Bator'=>'MN',
+		'Atlantic/Faeroe'=>'FO', 'Atlantic/Jan_Mayen'=>'NO', 'Australia/ACT'=>'AU', 'Australia/Canberra'=>'AU', 'Australia/Currie'=>'AU',
+		'Australia/LHI'=>'AU', 'Australia/NSW'=>'AU', 'Australia/North'=>'AU', 'Australia/Queensland'=>'AU', 'Australia/South'=>'AU',
+		'Australia/Tasmania'=>'AU', 'Australia/Victoria'=>'AU', 'Australia/West'=>'AU', 'Australia/Yancowinna'=>'AU', 'Brazil/Acre'=>'BR',
+		'Brazil/DeNoronha'=>'BR', 'Brazil/East'=>'BR', 'Brazil/West'=>'BR', 'Canada/Atlantic'=>'CA', 'Canada/Central'=>'CA',
+		'Canada/Eastern'=>'CA', 'Canada/Mountain'=>'CA', 'Canada/Newfoundland'=>'CA', 'Canada/Pacific'=>'CA', 'Canada/Saskatchewan'=>'CA',
+		'Canada/Yukon'=>'CA', 'Chile/Continental'=>'CL', 'Chile/EasterIsland'=>'CL', 'Cuba'=>'CU', 'Egypt'=>'EG',
+		'Eire'=>'IE', 'Europe/Belfast'=>'GB', 'Europe/Kiev'=>'UA', 'Europe/Nicosia'=>'CY', 'Europe/Tiraspol'=>'MD',
+		'Europe/Uzhgorod'=>'UA', 'Europe/Zaporozhye'=>'UA', 'GB'=>'GB', 'GB-Eire'=>'GB', 'Hongkong'=>'HK',
+		'Iceland'=>'IS', 'Iran'=>'IR', 'Israel'=>'IL', 'Jamaica'=>'JM', 'Japan'=>'JP',
+		'Kwajalein'=>'MH', 'Libya'=>'LY', 'Mexico/BajaNorte'=>'MX', 'Mexico/BajaSur'=>'MX', 'Mexico/General'=>'MX',
+		'NZ'=>'NZ', 'NZ-CHAT'=>'NZ', 'Navajo'=>'US', 'PRC'=>'CN', 'Pacific/Enderbury'=>'KI',
+		'Pacific/Johnston'=>'US', 'Pacific/Ponape'=>'FM', 'Pacific/Samoa'=>'AS', 'Pacific/Truk'=>'FM', 'Pacific/Yap'=>'FM',
+		'Poland'=>'PL', 'Portugal'=>'PT', 'ROC'=>'TW', 'ROK'=>'KR', 'Singapore'=>'SG',
+		'Turkey'=>'TR', 'US/Alaska'=>'US', 'US/Aleutian'=>'US', 'US/Arizona'=>'US', 'US/Central'=>'US',
+		'US/East-Indiana'=>'US', 'US/Eastern'=>'US', 'US/Hawaii'=>'US', 'US/Indiana-Starke'=>'US', 'US/Michigan'=>'US',
+		'US/Mountain'=>'US', 'US/Pacific'=>'US', 'US/Samoa'=>'AS', 'W-SU'=>'RU',
+	);
+
+	/**
+	 * Country without an IP lookup: the browser's time zone first, then a country header that the host or CDN
+	 * already adds (Cloudflare, CloudFront, others), then the region of the browser language (en-IN => IN).
 	 *
-	 * @param string $tz IANA time zone, e.g. Asia/Dubai.
+	 * @param string $tz   IANA time zone, e.g. Asia/Dubai.
+	 * @param string $lang navigator.language, e.g. en-IN.
 	 * @return string Two-letter country code or ''.
 	 */
-	public static function country( $tz ) {
-		if ( '' !== $tz && in_array( $tz, timezone_identifiers_list(), true ) ) {
-			$loc = ( new DateTimeZone( $tz ) )->getLocation();
-			if ( ! empty( $loc['country_code'] ) && '??' !== $loc['country_code'] ) {
-				return strtoupper( $loc['country_code'] );
+	public static function country( $tz, $lang = '' ) {
+		if ( '' !== $tz ) {
+			if ( in_array( $tz, timezone_identifiers_list(), true ) ) {
+				$loc = ( new DateTimeZone( $tz ) )->getLocation();
+				if ( ! empty( $loc['country_code'] ) && '??' !== $loc['country_code'] ) {
+					return strtoupper( $loc['country_code'] );
+				}
+			} elseif ( isset( self::TZ_ALIASES[ $tz ] ) ) {
+				return self::TZ_ALIASES[ $tz ];
 			}
 		}
-		$cf = isset( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) ) : '';
-		return preg_match( '/^[A-Z]{2}$/', $cf ) && 'XX' !== $cf ? $cf : '';
+		foreach ( array( 'HTTP_CF_IPCOUNTRY', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'HTTP_X_VERCEL_IP_COUNTRY', 'HTTP_X_COUNTRY_CODE', 'HTTP_X_GEO_COUNTRY', 'GEOIP_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE' ) as $h ) {
+			$cc = isset( $_SERVER[ $h ] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER[ $h ] ) ) ) : '';
+			if ( preg_match( '/^[A-Z]{2}$/', $cc ) && ! in_array( $cc, array( 'XX', 'T1', 'A1', 'A2', 'EU', 'AP' ), true ) ) {
+				return $cc;
+			}
+		}
+		// The language region only when it says something (en-US is the default of most browsers everywhere).
+		if ( preg_match( '/^[a-z]{2,3}[-_]([a-z]{2})$/i', (string) $lang, $m ) && 'en-us' !== strtolower( str_replace( '_', '-', $lang ) ) ) {
+			return strtoupper( $m[1] );
+		}
+		return '';
 	}
 
 	/**

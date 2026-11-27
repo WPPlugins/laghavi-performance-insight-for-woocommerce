@@ -48,6 +48,7 @@ final class LGPI_Plugin {
 		add_filter( 'user_has_cap', array( 'LGPI_Admin', 'grant_view' ), 10, 4 );
 		if ( is_admin() ) {
 			LGPI_Admin::init();
+			LGPI_Search::init();
 		}
 		add_action( 'lgpi_daily', array( 'LGPI_DB', 'cleanup' ) );
 	}

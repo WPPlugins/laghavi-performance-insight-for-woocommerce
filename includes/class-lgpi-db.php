@@ -386,6 +386,16 @@ class LGPI_DB {
 	}
 
 	/**
+	 * Time of the newest raw page view (0 when none).
+	 *
+	 * @return int
+	 */
+	public static function last_hit() {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(ts) FROM %i', self::table( 'hits' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
 	 * Time spent on a page (sent when the visitor leaves it).
 	 *
 	 * @param string $pv      Page view id.
