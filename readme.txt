@@ -4,7 +4,7 @@ Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conver
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,16 +94,20 @@ To-do cards point out what needs attention: failed renewals to follow up, trials
 
 Your pages are not changed. A tiny script (about 1 KB) sends one small request after the page has loaded. No jQuery, no external scripts, no slowdown.
 
-= Want profit, ads and AI advice too? Laghavi Ads Hub (paid) =
+= Want profit, ads and AI advice too? Laghavi (paid) =
 
-Laghavi Ads Hub is a separate paid service by Laghavi Digital. With a plan you receive the **Performance Insight Pro** add-on, which connects your store to your Hub dashboard:
+Laghavi is a separate paid service by Laghavi Digital. With a plan you receive the **Performance Insight Pro** add-on, which connects your store to your Laghavi dashboard:
 
 * Profit per product after ad spend, and stock vs ads.
 * Your store next to your ads on Meta, Google, TikTok and more — which ads really sell.
 * Abandoned carts, customer value and segments.
 * AI review of each product page and an AI action plan.
 
-This free plugin is complete on its own and sends no store data. Only the Pro add-on, installed separately, connects to Laghavi Ads Hub. Learn more at https://laghavi.site/performance-insight/
+This free plugin is complete on its own and sends no store data. Only the Pro add-on, installed separately, connects to Laghavi. Learn more at https://laghavi.site/performance-insight/
+
+= Need order management and a CRM too? Laghavi CRM (paid) =
+
+Laghavi CRM is another paid service by Laghavi Digital: every order in one list (your WooCommerce orders with their latest status, plus in-store, phone and WhatsApp orders), leads and a sales pipeline, quotes and tax invoices as PDF, calls and meetings, projects and tasks, teams with roles and targets, and automations to email, WhatsApp, Zoho, HubSpot, Pipedrive, Odoo and other apps. Priced per user, with a free trial. Learn more at https://laghavi.site/crm/
 
 == Installation ==
 
@@ -163,7 +167,7 @@ Open WooCommerce → Performance Insight → Search. For Google, click "Sign in 
 
 = Is my data sent anywhere? =
 
-No. Your visitor and order data stays in your WordPress database. If you connect Google Search Console or Bing Webmaster Tools, the plugin reads your search data from them (it does not send them your visitor or order data). The optional deactivation feedback form sends only what you choose to type (see External services). Only the separate Performance Insight Pro add-on (part of a paid Laghavi Ads Hub plan) sends data, and only after you connect it.
+No. Your visitor and order data stays in your WordPress database. If you connect Google Search Console or Bing Webmaster Tools, the plugin reads your search data from them (it does not send them your visitor or order data). The optional deactivation feedback form sends only what you choose to type (see External services). Only the separate Performance Insight Pro add-on (part of a paid Laghavi plan) sends data, and only after you connect it.
 
 = Will numbers match Google Analytics? =
 
@@ -212,6 +216,10 @@ This plugin contacts outside services only when you choose to:
 The review request link opens WordPress.org in your browser; the plugin itself sends nothing.
 
 == Changelog ==
+
+= 1.8.0 =
+* The Pro page now also introduces Laghavi CRM: order management for website and in-store orders, leads, quotes and invoices, calls and meetings, team and automations.
+* "Laghavi Ads Hub" is now simply "Laghavi".
 
 = 1.7.0 =
 * New Search screen: connect Google Search Console (sign in with Google) and Bing Webmaster Tools (API key). Clicks, impressions, click rate and position compared with the period before, top searches, quick wins, and landing pages with their visitors, orders and sales.
@@ -288,6 +296,9 @@ The review request link opens WordPress.org in your browser; the plugin itself s
 * First release.
 
 == Upgrade Notice ==
+
+= 1.8.0 =
+Pro page: Laghavi CRM added; product name now "Laghavi".
 
 = 1.7.0 =
 New Search screen with Google Search Console and Bing searches next to your visitors and sales, plus more accurate visitors, countries and sources. Purge your page cache once after updating.
