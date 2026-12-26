@@ -1035,11 +1035,53 @@ class LGPI_Admin {
 			list( $l, $u )     = self::object_label( $type, (int) $id );
 			return esc_html( $l ) . ( $u ? ' <a class="lgpi-ext" href="' . esc_url( $u ) . '" target="_blank" rel="noopener">↗</a>' : '' );
 		};
+		self::visitor_mix_card();
 		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'AI crawlers & search bots', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'Which AI companies (ChatGPT, Claude, Perplexity, Gemini…) and search engines read your pages — the pages they read are the ones they can recommend. Bots are never counted as visitors.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div><div class="lgpi-grid2">';
 		self::dim_card( 'aibot', __( 'AI crawlers', 'laghavi-performance-insight-for-woocommerce' ), __( 'Crawler', 'laghavi-performance-insight-for-woocommerce' ), $plain, 25, __( 'No AI crawler visits yet in this period.', 'laghavi-performance-insight-for-woocommerce' ), 'views', __( 'Pages read', 'laghavi-performance-insight-for-woocommerce' ) );
 		self::dim_card( 'srchbot', __( 'Search engine crawlers', 'laghavi-performance-insight-for-woocommerce' ), __( 'Crawler', 'laghavi-performance-insight-for-woocommerce' ), $plain, 25, __( 'No search engine crawler visits yet in this period.', 'laghavi-performance-insight-for-woocommerce' ), 'views', __( 'Pages read', 'laghavi-performance-insight-for-woocommerce' ) );
 		echo '</div>';
 		self::dim_card( 'aibotpg', __( 'Pages AI crawlers read most', 'laghavi-performance-insight-for-woocommerce' ), __( 'Page', 'laghavi-performance-insight-for-woocommerce' ), $page, 25, __( 'No pages read by AI crawlers yet in this period.', 'laghavi-performance-insight-for-woocommerce' ), 'views', __( 'Reads', 'laghavi-performance-insight-for-woocommerce' ) );
+	}
+
+	/**
+	 * People vs bots: how much of the traffic is real people, and which kinds of bots read the site.
+	 */
+	private static function visitor_mix_card() {
+		list( $since, $until ) = self::week();
+		$m                     = LGPI_Bots::mix( $since, $until );
+		$all                   = max( 1, $m['people'] + $m['bot_total'] );
+		$colors                = array(
+			'human'        => '#16a34a',
+			'search'       => '#2563eb',
+			'ai_crawler'   => '#7c3aed',
+			'ai_assistant' => '#c026d3',
+			'seo_tool'     => '#ea580c',
+			'preview'      => '#0891b2',
+			'monitor'      => '#64748b',
+			'other_bot'    => '#dc2626',
+		);
+		echo '<div class="lgpi-head"><div><h2>' . esc_html__( 'People vs bots', 'laghavi-performance-insight-for-woocommerce' ) . '</h2><p>' . esc_html__( 'A large part of website traffic today is not people: AI crawlers collect pages for training and AI search, AI assistants read pages to answer a question, SEO tools and scrapers copy content. Bots are never counted as visitors in your other reports.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
+		echo '<div class="lgpi-card"><div class="lgpi-cardhead"><h3>' . esc_html( sprintf( /* translators: %s: share of people */ __( '%s of page loads were people', 'laghavi-performance-insight-for-woocommerce' ), round( $m['people'] / $all * 100 ) . '%' ) ) . '</h3></div>';
+		echo '<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 12px">';
+		foreach ( $m['types'] as $t => $n ) {
+			if ( $n > 0 ) {
+				echo '<span title="' . esc_attr( LGPI_Bots::TYPES[ $t ] . ': ' . number_format_i18n( $n ) ) . '" style="width:' . esc_attr( round( $n / $all * 100, 2 ) ) . '%;background:' . esc_attr( $colors[ $t ] ) . '"></span>';
+			}
+		}
+		echo '</div><div class="lgpi-tablewrap"><table class="lgpi-table"><thead><tr><th>' . esc_html__( 'Who', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Page loads', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">%</th></tr></thead><tbody>';
+		foreach ( $m['types'] as $t => $n ) {
+			echo '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:' . esc_attr( $colors[ $t ] ) . '"></span>' . esc_html( LGPI_Bots::TYPES[ $t ] ) . '</td><td class="n">' . esc_html( number_format_i18n( $n ) ) . '</td><td class="n">' . esc_html( round( $n / $all * 100, 1 ) ) . '%</td></tr>';
+		}
+		echo '</tbody></table></div>';
+		if ( $m['bots'] ) {
+			usort( $m['bots'], fn( $a, $b ) => $b[2] <=> $a[2] );
+			echo '<h3 style="margin-top:14px">' . esc_html__( 'Bots that read the most', 'laghavi-performance-insight-for-woocommerce' ) . '</h3><div class="lgpi-tablewrap"><table class="lgpi-table lgpi-sortable"><thead><tr><th>' . esc_html__( 'Bot', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th>' . esc_html__( 'Kind', 'laghavi-performance-insight-for-woocommerce' ) . '</th><th class="n">' . esc_html__( 'Pages read', 'laghavi-performance-insight-for-woocommerce' ) . '</th></tr></thead><tbody>';
+			foreach ( array_slice( $m['bots'], 0, 20 ) as $b ) {
+				echo '<tr><td>' . esc_html( $b[1] ) . '</td><td>' . esc_html( LGPI_Bots::TYPES[ $b[0] ] ?? $b[0] ) . '</td><td class="n">' . esc_html( number_format_i18n( $b[2] ) ) . '</td></tr>';
+			}
+			echo '</tbody></table></div>';
+		}
+		echo '<p class="lgpi-muted">' . esc_html__( 'People are counted by the visit counter in the browser; bots are counted on the server, because most bots never run scripts. Pages served straight from a full-page cache are not seen by the server, so bot numbers are a minimum.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div>';
 	}
 
 	/**

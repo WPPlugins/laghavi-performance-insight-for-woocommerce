@@ -4,7 +4,7 @@ Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conver
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -217,6 +217,9 @@ The review request link opens WordPress.org in your browser; the plugin itself s
 
 == Changelog ==
 
+= 1.9.0 =
+* New: People vs bots on the Bots screen. Every visit is sorted into people, search engines, AI crawlers, AI assistants, SEO tools, link previews, uptime checks and other bots or scrapers, with the top bots by name. No IP addresses are stored.
+
 = 1.8.0 =
 * The Pro page now also introduces Laghavi CRM: order management for website and in-store orders, leads, quotes and invoices, calls and meetings, team and automations.
 * "Laghavi Ads Hub" is now simply "Laghavi".
@@ -296,6 +299,9 @@ The review request link opens WordPress.org in your browser; the plugin itself s
 * First release.
 
 == Upgrade Notice ==
+
+= 1.9.0 =
+See how many of your visits are real people and how many are AI and other bots.
 
 = 1.8.0 =
 Pro page: Laghavi CRM added; product name now "Laghavi".

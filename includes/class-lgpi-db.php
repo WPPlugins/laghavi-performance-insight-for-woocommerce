@@ -42,6 +42,7 @@ class LGPI_DB {
 		'aibot'    => 'AI crawler',
 		'aibotpg'  => 'Page read by AI crawlers',
 		'srchbot'  => 'Search engine crawler',
+		'visitor'  => 'Bot type',
 	);
 
 	/** Device columns. */
