@@ -93,7 +93,7 @@ class LGPI_Admin {
 	}
 
 	/**
-	 * Where our screens live: inside the WooCommerce menu (WooCommerce is required), else under Dashboard.
+	 * Where our screens live: inside the WooCommerce menu when WooCommerce is active, else under Dashboard.
 	 *
 	 * @return string
 	 */
@@ -504,7 +504,7 @@ class LGPI_Admin {
 		);
 		$tot  = $woo ? LGPI_Store::totals( $since, $until ) : $none;
 		$ptot = $woo ? LGPI_Store::totals( $psince, $puntil ) : $none;
-		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . '</h2><p>' . esc_html__( 'Your site and store at a glance. Numbers count each visitor once a day, without cookies.', 'laghavi-performance-insight-for-woocommerce' ) . '</p></div></div>';
+		echo '<div class="lgpi-head"><div><h2>' . esc_html( $label ) . '</h2><p>' . esc_html( $woo ? __( 'Your site and store at a glance. Numbers count each visitor once a day, without cookies.', 'laghavi-performance-insight-for-woocommerce' ) : __( 'Your site at a glance. Numbers count each visitor once a day, without cookies.', 'laghavi-performance-insight-for-woocommerce' ) ) . '</p></div></div>';
 		self::history_note( $since );
 		self::tracking_check();
 		echo '<div class="lgpi-kpis">';
@@ -608,6 +608,10 @@ class LGPI_Admin {
 	 * What the full dashboard adds.
 	 */
 	private static function hub_card() {
+		if ( ! LGPI_Plugin::has_woo() ) {
+			self::hub_card_site();
+			return;
+		}
 		$items = array(
 			array( 'dashicons-chart-line', __( 'Profit per product', 'laghavi-performance-insight-for-woocommerce' ), __( 'Sales minus product cost, discounts, returns and the ad spend behind each product.', 'laghavi-performance-insight-for-woocommerce' ) ),
 			array( 'dashicons-products', __( 'Stock vs ads', 'laghavi-performance-insight-for-woocommerce' ), __( 'Stop paying for ads on products that are about to sell out; reorder in time.', 'laghavi-performance-insight-for-woocommerce' ) ),
@@ -620,6 +624,27 @@ class LGPI_Admin {
 		);
 		echo '<div class="lgpi-card lgpi-procard"><h3><span class="dashicons dashicons-awards"></span> ' . esc_html__( 'See everything in Laghavi', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
 		echo '<p>' . esc_html__( 'This plugin shows what happens on your site. Laghavi adds your ads, costs and profit — and tells you what to do. Connect your store and up to 90 days of history appear straight away.', 'laghavi-performance-insight-for-woocommerce' ) . '</p><div class="lgpi-features">';
+		foreach ( $items as $it ) {
+			echo '<div><span class="dashicons ' . esc_attr( $it[0] ) . '"></span><strong>' . esc_html( $it[1] ) . '</strong><span>' . esc_html( $it[2] ) . '</span></div>';
+		}
+		echo '</div><p>';
+		self::hub_button( self::connected() ? __( 'Open your full dashboard', 'laghavi-performance-insight-for-woocommerce' ) : __( 'Get Laghavi', 'laghavi-performance-insight-for-woocommerce' ) );
+		echo '</p></div>';
+	}
+
+	/**
+	 * What the full dashboard adds for a website without a shop (leads, ads, SEO).
+	 */
+	private static function hub_card_site() {
+		$items = array(
+			array( 'dashicons-megaphone', __( 'Leads next to your ads', 'laghavi-performance-insight-for-woocommerce' ), __( 'Meta, Google, TikTok and more — which ads bring real enquiries and what each one costs.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-search', __( 'What to fix for SEO', 'laghavi-performance-insight-for-woocommerce' ), __( 'The exact fixes for each page, plus its Google searches and positions.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-shield', __( 'Bots in your ads', 'laghavi-performance-insight-for-woocommerce' ), __( 'Invalid clicks, clicks that never loaded the page and risky placements in every ad account.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-lightbulb', __( 'AI action plan', 'laghavi-performance-insight-for-woocommerce' ), __( 'One prioritised list of what to do this week.', 'laghavi-performance-insight-for-woocommerce' ) ),
+			array( 'dashicons-groups', __( 'Competitors', 'laghavi-performance-insight-for-woocommerce' ), __( 'Their ads, keywords and backlinks next to yours.', 'laghavi-performance-insight-for-woocommerce' ) ),
+		);
+		echo '<div class="lgpi-card lgpi-procard"><h3><span class="dashicons dashicons-awards"></span> ' . esc_html__( 'See everything in Laghavi', 'laghavi-performance-insight-for-woocommerce' ) . '</h3>';
+		echo '<p>' . esc_html__( 'This plugin shows what happens on your site. Laghavi adds your ads, leads and Google searches — and tells you what to do.', 'laghavi-performance-insight-for-woocommerce' ) . '</p><div class="lgpi-features">';
 		foreach ( $items as $it ) {
 			echo '<div><span class="dashicons ' . esc_attr( $it[0] ) . '"></span><strong>' . esc_html( $it[1] ) . '</strong><span>' . esc_html( $it[2] ) . '</span></div>';
 		}

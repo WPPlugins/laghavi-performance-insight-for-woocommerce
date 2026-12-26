@@ -1,12 +1,11 @@
 <?php
 /**
- * Plugin Name:       Performance Insight – Cookieless Analytics & SEO for WooCommerce
+ * Plugin Name:       Performance Insight – Cookieless Analytics & SEO, with WooCommerce Insights
  * Plugin URI:        https://laghavi.site/performance-insight/
- * Description:       Privacy-friendly WooCommerce analytics inside your WooCommerce menu: customer journeys (where each buyer came from and what they viewed), visitors, real time, traffic sources (including ChatGPT and other AI assistants), the store funnel, best-selling products, coupons and an SEO score for every page. No cookies, no Google Analytics needed.
- * Version:           1.9.0
+ * Description:       Privacy-friendly analytics for any WordPress site: visitors, real time, traffic sources (including ChatGPT and other AI assistants), people vs bots, Google Search Console and an SEO score for every page. With WooCommerce it adds customer journeys, the store funnel, best-selling products, coupons and stock. No cookies, no Google Analytics needed.
+ * Version:           2.0.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
- * Requires Plugins:  woocommerce
  * Author:            Laghavi Digital
  * Author URI:        https://laghavi.site/
  * License:           GPLv2 or later
@@ -21,7 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LGPI_VERSION', '1.9.0' );
+define( 'LGPI_VERSION', '2.0.0' );
 define( 'LGPI_FILE', __FILE__ );
 define( 'LGPI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LGPI_URL', plugin_dir_url( __FILE__ ) );

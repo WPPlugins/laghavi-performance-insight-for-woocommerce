@@ -167,7 +167,7 @@ class LGPI_Recommend {
 		if ( in_array( $where, array( 'dashboard', 'settings' ), true ) && ( empty( $hidden['family'] ) || $hidden['family'] < time() - self::HIDE_DAYS * DAY_IN_SECONDS ) ) {
 			$shown = implode( ' ', array_column( $out, 'key' ) );
 			$items = array();
-			if ( empty( $fam['rinnovo'] ) && false === strpos( $shown, 'rinnovo_' ) ) {
+			if ( LGPI_Plugin::has_woo() && empty( $fam['rinnovo'] ) && false === strpos( $shown, 'rinnovo_' ) ) {   // Rinnovo sells through WooCommerce
 				$items[] = array( 'Rinnovo Subscriptions & Licenses', __( 'sell products and services as subscriptions with automatic renewals, free trials and failed-payment retries, and issue license keys for software and digital products.', 'laghavi-performance-insight-for-woocommerce' ), 'rinnovo-subscriptions-licenses', 'https://laghavi.site/rinnovo-subscriptions-licenses/' );
 			}
 			if ( empty( $fam['sarala'] ) && false === strpos( $shown, 'sarala_' ) ) {

@@ -1,20 +1,23 @@
-=== Performance Insight – Cookieless Analytics & SEO for WooCommerce ===
+=== Performance Insight – Cookieless Analytics & SEO, with WooCommerce Insights ===
 Contributors: nayan4321
-Tags: woocommerce analytics, customer journey, abandoned cart, inventory, conversion
+Tags: analytics, cookieless analytics, woocommerce analytics, ai bots, customer journey
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Cookieless WooCommerce analytics with customer journeys: where each buyer came from, every product they viewed and for how long. No cookies.
+Cookieless analytics for any WordPress site: visitors, sources, ChatGPT traffic, people vs AI bots, SEO. With WooCommerce: sales, journeys, stock.
 
 == Description ==
 
-**See what your WooCommerce store's visitors do — and what turns them into orders — without Google Analytics, cookies or a consent banner.**
+**See what your visitors do — and, in a WooCommerce store, what turns them into orders — without Google Analytics, cookies or a consent banner.**
 
-Performance Insight lives right inside your **WooCommerce** menu, next to Orders and Products. Install it, activate it, and your store stats start counting with the next visit. No account, no tracking code, no setup.
+Performance Insight works on **any WordPress site**: blogs, company sites, portfolios and online stores. Install it, activate it, and counting starts with the next visit. No account, no tracking code, no setup.
+
+* **Every site:** visitors, page views, real time, traffic sources (Google, social, ads, email, **ChatGPT and other AI assistants**), countries and devices, pages and 404s, **people vs bots**, AI crawlers, Google Search Console and Bing, and an SEO score for every page. Find it under **Dashboard → Performance Insight**.
+* **With WooCommerce** it adds orders, sales and conversion, customer journeys, the sales funnel, products, coupons, stock alerts and abandoned carts, and moves into the **WooCommerce** menu next to Orders and Products.
 
 = Answers in one screen =
 
@@ -61,7 +64,7 @@ When these plugins are active, Performance Insight adds their numbers to its own
 
 To-do cards point out what needs attention: failed renewals to follow up, trials ending this week, contracts close to their quota, classes under 40% full, box items that may run out before the next shipping day, and languages with traffic but low conversion. Visible to shop managers and administrators only.
 
-= WooCommerce analytics, free =
+= Analytics for every site, and WooCommerce extras, free =
 
 
 * **Dashboard** — visitors, page views, visits, bounce rate, time per visit, orders, sales and **conversion rate**, compared with the period before.
@@ -111,15 +114,15 @@ Laghavi CRM is another paid service by Laghavi Digital: every order in one list 
 
 == Installation ==
 
-1. In WordPress go to **Plugins → Add New**, search for "Performance Insight WooCommerce analytics" and click **Install Now**, then **Activate**. (WooCommerce must be active.)
-2. Open **WooCommerce → Performance Insight**.
+1. In WordPress go to **Plugins → Add New**, search for "Performance Insight cookieless analytics" and click **Install Now**, then **Activate**.
+2. Open **Dashboard → Performance Insight** (or **WooCommerce → Performance Insight** when WooCommerce is active).
 3. That's it — counting starts with the next visit.
 
 == Frequently Asked Questions ==
 
 = Where do I find the reports? =
 
-In **WooCommerce → Performance Insight**. All screens (Visitors, Sources, Pages & posts, Journeys, Products, Coupons, Stock, SEO scores, Settings) are in the tab bar at the top of the page.
+In **Dashboard → Performance Insight**, or in **WooCommerce → Performance Insight** when WooCommerce is active. All screens (Visitors, Sources, Pages & posts, Search, SEO scores, Settings — plus Journeys, Products, Coupons and Stock with WooCommerce) are in the tab bar at the top of the page.
 
 = Is this a Google Analytics alternative for WooCommerce? =
 
@@ -127,7 +130,7 @@ For most store owners, yes: visitors, sources, the sales funnel, products, coupo
 
 = Do I need WooCommerce? =
 
-Yes. Orders, sales, products, the funnel and coupons come from WooCommerce, so WordPress asks for WooCommerce to be active first.
+No. Since 2.0 Performance Insight works on any WordPress site. Without WooCommerce you get visitors, sources, real time, pages, people vs bots, AI crawlers, Search Console and Bing, and SEO scores. When WooCommerce is active, orders, sales, customer journeys, products, coupons, stock and abandoned carts are added automatically.
 
 = Does it work with Rinnovo, Vacanam and Sarala? =
 
@@ -217,7 +220,8 @@ The review request link opens WordPress.org in your browser; the plugin itself s
 
 == Changelog ==
 
-= 1.9.0 =
+= 2.0.0 =
+* WooCommerce is no longer required: Performance Insight now works on any WordPress site. Without WooCommerce it lives under Dashboard → Performance Insight and shows visitors, sources, real time, pages, bots, Search and SEO scores; with WooCommerce everything works as before.
 * New: People vs bots on the Bots screen. Every visit is sorted into people, search engines, AI crawlers, AI assistants, SEO tools, link previews, uptime checks and other bots or scrapers, with the top bots by name. No IP addresses are stored.
 
 = 1.8.0 =
@@ -300,8 +304,8 @@ The review request link opens WordPress.org in your browser; the plugin itself s
 
 == Upgrade Notice ==
 
-= 1.9.0 =
-See how many of your visits are real people and how many are AI and other bots.
+= 2.0.0 =
+Works without WooCommerce now, and shows how many of your visits are real people and how many are AI and other bots.
 
 = 1.8.0 =
 Pro page: Laghavi CRM added; product name now "Laghavi".
